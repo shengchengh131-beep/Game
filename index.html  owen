@@ -1,0 +1,2168 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ECHO // 迴響室</title>
+  <style>
+    :root {
+      --bg: #07080d;
+      --wall: #f0dfc2;
+      --switch: #4cc9f0;
+      --fork: #ffd166;
+      --enemy: #ff3d68;
+      --metal: #c97b42;
+      --carpet: #2f3c66;
+      --portal: #2ec4b6;
+      --text: #eae6df;
+      --muted: rgba(234, 230, 223, 0.58);
+      --panel: rgba(11, 13, 21, 0.82);
+      --border: rgba(240, 223, 194, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Overlay & UI */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px;
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .hud-panel {
+      background: rgba(9, 11, 18, 0.62);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 10px 14px;
+      pointer-events: auto;
+    }
+
+    .chamber-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--switch);
+      text-transform: uppercase;
+    }
+
+    .chamber-name {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pip-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      vertical-align: middle;
+    }
+
+    .pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      transition: all 0.2s ease;
+    }
+
+    .pip.fork.on {
+      background: var(--fork);
+      box-shadow: 0 0 8px rgba(255, 209, 102, 0.85);
+    }
+
+    .pip.decoy.on {
+      background: var(--switch);
+      box-shadow: 0 0 8px rgba(76, 201, 240, 0.85);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      border: 1px solid var(--border);
+      background: rgba(9, 11, 18, 0.72);
+      transition: all 0.2s ease;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--portal);
+      box-shadow: 0 0 8px var(--portal);
+    }
+
+    .status-badge.alert {
+      border-color: rgba(255, 209, 102, 0.5);
+      color: var(--fork);
+    }
+    .status-badge.alert .status-dot {
+      background: var(--fork);
+      box-shadow: 0 0 8px var(--fork);
+    }
+
+    .status-badge.hunt {
+      border-color: rgba(255, 61, 104, 0.65);
+      color: var(--enemy);
+      animation: pulseBadge 0.7s infinite alternate;
+    }
+    .status-badge.hunt .status-dot {
+      background: var(--enemy);
+      box-shadow: 0 0 10px var(--enemy);
+    }
+
+    @keyframes pulseBadge {
+      from { box-shadow: 0 0 0 rgba(255, 61, 104, 0.0); }
+      to { box-shadow: 0 0 14px rgba(255, 61, 104, 0.35); }
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(9, 11, 18, 0.72);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: all 0.18s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(240, 223, 194, 0.45);
+      background: rgba(28, 32, 48, 0.85);
+    }
+
+    /* Diegetic bottom hint */
+    .hint-bar {
+      align-self: center;
+      background: rgba(9, 11, 18, 0.66);
+      border: 1px solid rgba(240, 223, 194, 0.14);
+      backdrop-filter: blur(6px);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 12.5px;
+      letter-spacing: 0.05em;
+      color: rgba(234, 230, 223, 0.82);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    .hint-bar.hidden {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    /* Modals / Title Screen */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(7, 8, 13, 0.35), rgba(7, 8, 13, 0.84));
+      transition: opacity 0.35s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid rgba(240, 223, 194, 0.22);
+      border-radius: 20px;
+      padding: 34px 30px;
+      text-align: center;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(26px, 5vw, 36px);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--wall);
+      text-shadow: 0 0 24px rgba(240, 223, 194, 0.28);
+      margin: 0;
+    }
+
+    .title-sub {
+      margin: 10px 0 6px;
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      color: var(--switch);
+    }
+
+    .title-note {
+      margin: 0 0 26px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4cc9f0, #2ec4b6);
+      color: #061017;
+      box-shadow: 0 0 22px rgba(76, 201, 240, 0.35);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(76, 201, 240, 0.55);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(240, 223, 194, 0.4);
+    }
+
+    .result-rank {
+      font-size: 42px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      margin: 8px 0;
+      background: linear-gradient(135deg, #ffd166, #4cc9f0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 20px 0 24px;
+    }
+
+    .result-item {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .result-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .result-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Legend popover */
+    .legend {
+      position: fixed;
+      top: 64px;
+      right: 20px;
+      z-index: 25;
+      width: 260px;
+      background: rgba(9, 11, 18, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 12px;
+      line-height: 1.75;
+      backdrop-filter: blur(10px);
+      display: none;
+    }
+    .legend.open { display: block; }
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .legend-key {
+      color: var(--wall);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+    }
+
+    /* Touch controls */
+    .touch-controls {
+      position: fixed;
+      inset: auto 0 18px 0;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 20px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 760px) {
+      .touch-controls.active {
+        display: flex;
+      }
+      .hint-bar {
+        display: none;
+      }
+    }
+
+    .joystick-zone {
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(240, 223, 194, 0.22);
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(240, 223, 194, 0.22);
+      border: 1px solid rgba(240, 223, 194, 0.55);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .touch-actions {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 1px solid rgba(76, 201, 240, 0.55);
+      background: rgba(11, 18, 28, 0.72);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .touch-btn.pulse {
+      border-color: rgba(240, 223, 194, 0.65);
+      width: 78px;
+      height: 78px;
+    }
+
+    .touch-btn:active {
+      background: rgba(76, 201, 240, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Minimalist HUD -->
+  <div class="hud" id="hud" style="display:none;">
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="chamber-tag" id="chamberTag">CHAMBER 01</div>
+        <div class="chamber-name" id="chamberName">靜室初探</div>
+        <div class="hud-stats">
+          <span>音叉 <span class="pip-row" id="forkPips"></span></span>
+          <span>誘餌 <span class="pip-row" id="decoyPips"></span></span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="status-badge" id="statusBadge">
+          <span class="status-dot"></span>
+          <span id="statusText">潛行</span>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="音效開關">🔊</button>
+        <button class="icon-btn" id="restartBtn" title="重試本層 (R)">↻</button>
+        <button class="icon-btn" id="legendBtn" title="操作說明">?</button>
+      </div>
+    </div>
+
+    <div class="hint-bar" id="hintBar"></div>
+  </div>
+
+  <!-- Controls Legend -->
+  <div class="legend" id="legendBox">
+    <div class="legend-row"><span>移動</span><span class="legend-key">WASD / 方向鍵</span></div>
+    <div class="legend-row"><span>靜音躡步</span><span class="legend-key">按住 Shift</span></div>
+    <div class="legend-row"><span>蓄力聲波</span><span class="legend-key">按住 Space / 左鍵</span></div>
+    <div class="legend-row"><span>誘餌彈珠</span><span class="legend-key">E / 右鍵</span></div>
+    <div class="legend-row"><span>重試本層</span><span class="legend-key">R</span></div>
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:8px 0;">
+    <div style="font-size:11px;color:rgba(234,230,223,0.65);">
+      <span style="color:#f0dfc2;">■</span> 混凝土牆　
+      <span style="color:#ffd166;">■</span> 音叉　
+      <span style="color:#4cc9f0;">■</span> 聲學開關<br>
+      <span style="color:#c97b42;">■</span> 共鳴鐵板　
+      <span style="color:#5c74bd;">■</span> 吸音絨毯　
+      <span style="color:#ff3d68;">■</span> 靜寂獵手
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div class="touch-controls" id="touchControls">
+    <div class="joystick-zone" id="joystickZone">
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+    <div class="touch-actions">
+      <button class="touch-btn" id="touchDecoyBtn">誘餌</button>
+      <button class="touch-btn pulse" id="touchPulseBtn">聲波</button>
+    </div>
+  </div>
+
+  <!-- Title Screen -->
+  <div class="overlay" id="titleOverlay">
+    <div class="card">
+      <h1 class="title-main">ECHO // 迴響室</h1>
+      <div class="title-sub">以聲為眼．在黑暗中共振潛行</div>
+      <div class="title-note">建議配戴耳機體驗空間迴響 · 最高紀錄：<span id="bestChamberText">01</span></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="startBtn">開始潛行</button>
+        <button class="btn btn-ghost" id="titleMuteBtn">音效：開</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear / Victory Modal -->
+  <div class="overlay hidden" id="clearOverlay">
+    <div class="card">
+      <div class="chamber-tag" id="clearTag">CHAMBER 01 CLEARED</div>
+      <div class="result-rank" id="clearRank">幽影 S</div>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="result-label">耗時</div>
+          <div class="result-val" id="clearTime">00:00</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">警戒紀錄</div>
+          <div class="result-val" id="clearAlert">未驚動獵手</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="nextBtn">下一層</button>
+        <button class="btn btn-ghost" id="retryClearBtn">重試本層</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Defeat Modal -->
+  <div class="overlay hidden" id="defeatOverlay">
+    <div class="card">
+      <div class="chamber-tag" style="color:var(--enemy);">SIGNAL LOST</div>
+      <h2 style="margin:8px 0 10px;color:var(--enemy);letter-spacing:0.12em;">被靜寂獵手鎖定</h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 24px;">聲音會指引你的道路，也會暴露你的位置。</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="retryDefeatBtn">重試本層 (R)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ---------------------------------------------------------
+         CONSTANTS & COLORS
+      --------------------------------------------------------- */
+      const TILE = 52;
+      const MAX_ECHOES = 2200;
+      const COLORS = {
+        bg: "#07080d",
+        wall: "#f0dfc2",
+        switch: "#4cc9f0",
+        fork: "#ffd166",
+        enemy: "#ff3d68",
+        metal: "#c97b42",
+        carpet: "#2f3c66",
+        portal: "#2ec4b6",
+        decoy: "#9ef0ff",
+        player: "#e8f4f8"
+      };
+
+      const STORAGE_KEY = "echo_chamber_best_v1";
+
+      /* ---------------------------------------------------------
+         AUDIO ENGINE (Procedural Web Audio + Delay Feedback Bus)
+      --------------------------------------------------------- */
+      const AudioSys = {
+        ctx: null,
+        master: null,
+        echoBus: null,
+        muted: false,
+        droneOsc: null,
+        chargeOsc: null,
+        chargeGain: null,
+        unlocked: false,
+
+        init() {
+          if (this.unlocked) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = this.muted ? 0 : 0.72;
+            this.master.connect(this.ctx.destination);
+
+            // Reverberant Delay Bus
+            this.echoBus = this.ctx.createGain();
+            const delayL = this.ctx.createDelay(1.0);
+            const delayR = this.ctx.createDelay(1.0);
+            const fbL = this.ctx.createGain();
+            const fbR = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.value = 1800;
+
+            delayL.delayTime.value = 0.24;
+            delayR.delayTime.value = 0.37;
+            fbL.gain.value = 0.36;
+            fbR.gain.value = 0.31;
+
+            this.echoBus.connect(filter);
+            filter.connect(delayL);
+            filter.connect(delayR);
+            delayL.connect(fbL);
+            fbL.connect(delayR);
+            delayR.connect(fbR);
+            fbR.connect(delayL);
+            delayL.connect(this.master);
+            delayR.connect(this.master);
+
+            // Subtle ambient sub-drone
+            const droneGain = this.ctx.createGain();
+            droneGain.gain.value = 0.045;
+            this.droneOsc = this.ctx.createOscillator();
+            this.droneOsc.type = "sine";
+            this.droneOsc.frequency.value = 54;
+            this.droneOsc.connect(droneGain);
+            droneGain.connect(this.master);
+            this.droneOsc.start();
+
+            this.unlocked = true;
+          } catch (e) {
+            // Audio unavailable
+          }
+        },
+
+        resume() {
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        setMuted(m) {
+          this.muted = m;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.04);
+          }
+        },
+
+        updateCharge(ratio) {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          if (ratio > 0.01) {
+            if (!this.chargeOsc) {
+              this.chargeOsc = this.ctx.createOscillator();
+              this.chargeGain = this.ctx.createGain();
+              this.chargeOsc.type = "triangle";
+              this.chargeGain.gain.value = 0.001;
+              this.chargeOsc.connect(this.chargeGain);
+              this.chargeGain.connect(this.master);
+              this.chargeOsc.start();
+            }
+            this.chargeOsc.frequency.setTargetAtTime(110 + ratio * 220, now, 0.04);
+            this.chargeGain.gain.setTargetAtTime(0.03 + ratio * 0.09, now, 0.04);
+          } else if (this.chargeOsc) {
+            this.chargeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+            const o = this.chargeOsc;
+            this.chargeOsc = null;
+            this.chargeGain = null;
+            setTimeout(() => { try { o.stop(); o.disconnect(); } catch (_) {} }, 120);
+          }
+        },
+
+        playPulse(power) {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          // Bass thump
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          const startFreq = 160 + power * 140;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.25 + power * 0.25);
+
+          const vol = 0.14 + power * 0.28;
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35 + power * 0.3);
+
+          osc.connect(gain);
+          gain.connect(this.master);
+          gain.connect(this.echoBus);
+          osc.start(now);
+          osc.stop(now + 0.7);
+        },
+
+        playDecoyBounce(bounceIdx) {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          const baseFreq = 920 + bounceIdx * 240;
+          const osc = this.ctx.createOscillator();
+          const mod = this.ctx.createOscillator();
+          const modGain = this.ctx.createGain();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.value = baseFreq;
+          mod.type = "sine";
+          mod.frequency.value = baseFreq * 2.41;
+          modGain.gain.setValueAtTime(180, now);
+          modGain.gain.exponentialRampToValueAtTime(1, now + 0.18);
+
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+          mod.connect(modGain);
+          modGain.connect(osc.frequency);
+          osc.connect(gain);
+          gain.connect(this.master);
+          gain.connect(this.echoBus);
+
+          osc.start(now);
+          mod.start(now);
+          osc.stop(now + 0.35);
+          mod.stop(now + 0.35);
+        },
+
+        playFork(index) {
+          if (!this.unlocked || this.muted) return;
+          const notes = [261.63, 329.63, 392.0, 493.88, 587.33]; // C4 E4 G4 B4 D5
+          const freq = notes[index % notes.length];
+          const now = this.ctx.currentTime;
+          [1, 1.5, 2].forEach((mult, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = i === 0 ? "sine" : "triangle";
+            osc.frequency.setValueAtTime(freq * mult, now + i * 0.04);
+            gain.gain.setValueAtTime(0.001, now + i * 0.04);
+            gain.gain.linearRampToValueAtTime(0.12 / (i + 1), now + i * 0.04 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+            osc.connect(gain);
+            gain.connect(this.master);
+            gain.connect(this.echoBus);
+            osc.start(now + i * 0.04);
+            osc.stop(now + 1.15);
+          });
+        },
+
+        playMetalStep() {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.28);
+          filter.type = "bandpass";
+          filter.frequency.value = 1100;
+          filter.Q.value = 8;
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.master);
+          gain.connect(this.echoBus);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        },
+
+        playSwitchOpen() {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          const seq = [392, 523.25, 659.25, 783.99];
+          seq.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = f;
+            const t = now + i * 0.07;
+            g.gain.setValueAtTime(0.12, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+            osc.connect(g);
+            g.connect(this.master);
+            g.connect(this.echoBus);
+            osc.start(t);
+            osc.stop(t + 0.5);
+          });
+        },
+
+        playSentinelAlert(isHunt) {
+          if (!this.unlocked || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(isHunt ? 140 : 95, now);
+          osc.frequency.linearRampToValueAtTime(isHunt ? 72 : 68, now + 0.26);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = isHunt ? 780 : 420;
+          g.gain.setValueAtTime(isHunt ? 0.16 : 0.09, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(filter);
+          filter.connect(g);
+          g.connect(this.master);
+          g.connect(this.echoBus);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        }
+      };
+
+      /* ---------------------------------------------------------
+         HANDCRAFTED CHAMBERS (6 Verified-Solvable Levels)
+         Legend:
+         # = Wall, . = Floor, S = Spawn, E = Exit Portal
+         F = Tuning Fork, M = Metal Plate, C = Dampening Carpet
+         K = Harmonic Switch, G = Locked Gate, X = Sentinel
+      --------------------------------------------------------- */
+      const CHAMBERS = [
+        {
+          name: "靜室初探",
+          decoys: 2,
+          hint: "WASD / 方向鍵移動 · 按住空白鍵或滑鼠左鍵蓄力發聲",
+          map: [
+            "###########",
+            "#S..#....F#",
+            "#...#..#..#",
+            "#..##..#..#",
+            "#......#..#",
+            "#..#...#..#",
+            "#..#F..#..#",
+            "#..#......E",
+            "###########"
+          ]
+        },
+        {
+          name: "傾聽者",
+          decoys: 2,
+          hint: "按住 Shift 靜音躡步 · 小聲脈衝避免驚動獵手",
+          map: [
+            "#############",
+            "#S..#.......#",
+            "#...#..F....#",
+            "#...###.##..#",
+            "#.......X...#",
+            "#..##...##..#",
+            "#..F#.......#",
+            "#...#....#..E",
+            "#############"
+          ]
+        },
+        {
+          name: "回聲誘餌",
+          decoys: 3,
+          hint: "按 E 或右鍵向游標投擲誘餌彈珠，把獵手引開",
+          map: [
+            "###############",
+            "#S..#.....#..F#",
+            "#...#..X..#...#",
+            "#..##.....##..#",
+            "#......#......#",
+            "#..##..#..##..#",
+            "#..F#..X..#...#",
+            "#...#.....#...E",
+            "###############"
+          ]
+        },
+        {
+          name: "共鳴鐵板",
+          decoys: 3,
+          hint: "橘色鐵板會發出巨響 · 藍色吸音絨毯可完全靜音",
+          map: [
+            "###############",
+            "#S..CCCC...#..#",
+            "#...#MM#...#F.#",
+            "#...#..#...#..#",
+            "#...#MM#.X....#",
+            "#...#..#..##..#",
+            "#F..CCCC..#M..#",
+            "#...#.....#...E",
+            "###############"
+          ]
+        },
+        {
+          name: "隔空解鎖",
+          decoys: 3,
+          hint: "用強聲波或誘餌彈珠敲響青色開關，以開啟終點門",
+          map: [
+            "###############",
+            "#S..#.....#...#",
+            "#...#..F..#...#",
+            "#...#..#..#K..#",
+            "#..##..#..##.##",
+            "#......X......G",
+            "#..#...#...#..#",
+            "#..F...#...#..E",
+            "###############"
+          ]
+        },
+        {
+          name: "交響深淵",
+          decoys: 3,
+          hint: "綜合運用靜步、誘餌與反彈聲波，收集三枚音叉逃脫",
+          map: [
+            "#################",
+            "#S..CCC...#..K..#",
+            "#...#MM#..#..#..#",
+            "#F..#..#..X..#..#",
+            "#...#..####..#..#",
+            "#...#..F..#..#..G",
+            "#...#..#..#..#..#",
+            "#...CCC#.X..M#F.#",
+            "#...#..#..#..#..E",
+            "#################"
+          ]
+        }
+      ];
+
+      /* ---------------------------------------------------------
+         PROCEDURAL ENDLESS CHAMBER GENERATOR (Chamber 07+)
+      --------------------------------------------------------- */
+      function generateProceduralChamber(chamberNum) {
+        const w = 15 + (chamberNum % 2) * 2;
+        const h = 11;
+        const grid = Array.from({ length: h }, () => Array(w).fill("#"));
+
+        // Carve rooms & corridors
+        const carve = (x, y) => {
+          if (x > 0 && x < w - 1 && y > 0 && y < h - 1) grid[y][x] = ".";
+        };
+
+        // Guaranteed winding main spine
+        for (let x = 1; x < w - 1; x++) {
+          carve(x, 1);
+          carve(x, h - 2);
+          if (x % 3 === 1) {
+            for (let y = 1; y < h - 1; y++) carve(x, y);
+          }
+        }
+        // Extra horizontal connectors
+        const midY = Math.floor(h / 2);
+        for (let x = 1; x < w - 1; x++) {
+          if ((x + chamberNum) % 2 === 0 || x % 3 !== 0) carve(x, midY);
+        }
+
+        const spawn = { x: 1, y: 1 };
+        const exit = { x: w - 1, y: h - 2 };
+        grid[spawn.y][spawn.x] = "S";
+        grid[exit.y][exit.x] = "E";
+        grid[h - 2][w - 2] = ".";
+
+        // Collect valid floor tiles
+        const floors = [];
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            if (grid[y][x] === ".") floors.push({ x, y });
+          }
+        }
+
+        const shuffle = (arr) => {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+        };
+        shuffle(floors);
+
+        // Place 3 tuning forks
+        let placedForks = 0;
+        for (const p of floors) {
+          if (Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 4) {
+            grid[p.y][p.x] = "F";
+            placedForks++;
+            if (placedForks >= 3) break;
+          }
+        }
+
+        // Place 2 Sentinels safely far from spawn
+        let placedEnemies = 0;
+        for (const p of floors) {
+          if (grid[p.y][p.x] === "." && Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 6) {
+            grid[p.y][p.x] = "X";
+            placedEnemies++;
+            if (placedEnemies >= 2) break;
+          }
+        }
+
+        // Metal plates & carpets
+        let placedMetal = 0, placedCarpet = 0;
+        for (const p of floors) {
+          if (grid[p.y][p.x] === "." && Math.hypot(p.x - spawn.x, p.y - spawn.y) >= 3) {
+            if (placedMetal < 3) {
+              grid[p.y][p.x] = "M";
+              placedMetal++;
+            } else if (placedCarpet < 4) {
+              grid[p.y][p.x] = "C";
+              placedCarpet++;
+            } else break;
+          }
+        }
+
+        return {
+          name: `無盡迴響 ${String(chamberNum).padStart(2, "0")}`,
+          decoys: 3,
+          hint: "無盡迴響層：地形已重組，保持靜音並以聲為眼",
+          map: grid.map(r => r.join(""))
+        };
+      }
+
+      /* ---------------------------------------------------------
+         CANVAS & STATE
+      --------------------------------------------------------- */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Ring buffer for clean phosphor echoes
+      const echoes = new Array(MAX_ECHOES);
+      let echoHead = 0;
+      let echoCount = 0;
+
+      function addEcho(x, y, angle, color, life = 2.8, size = 2.2) {
+        echoes[echoHead] = { x, y, angle, color, life, maxLife: life, size };
+        echoHead = (echoHead + 1) % MAX_ECHOES;
+        if (echoCount < MAX_ECHOES) echoCount++;
+      }
+
+      // Game state
+      let mode = "title"; // "title" | "play" | "clear" | "defeat"
+      let chamberIndex = 0;
+      let bestChamber = Number(localStorage.getItem(STORAGE_KEY) || "1");
+      document.getElementById("bestChamberText").textContent = String(bestChamber).padStart(2, "0");
+
+      let level = null;
+      let cols = 0, rows = 0;
+      let wallSegments = [];
+      let tuningForks = [];
+      let switches = [];
+      let gates = [];
+      let sentinels = [];
+      let metalTiles = [];
+      let carpetTiles = [];
+      let exitPortal = { x: 0, y: 0, unlocked: false };
+
+      let player = {
+        x: 0, y: 0, r: 12, vx: 0, vy: 0,
+        facing: 0,
+        charging: false,
+        charge: 0,
+        decoys: 3,
+        stepAccum: 0,
+        metalCooldown: 0,
+        guideAlpha: 0
+      };
+
+      let soundParticles = [];
+      let waveRings = [];
+      let decoys = [];
+      let energyArcs = [];
+      let dust = Array.from({ length: 40 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        s: 0.4 + Math.random() * 1.1,
+        vx: (Math.random() - 0.5) * 0.01,
+        vy: -0.005 - Math.random() * 0.012
+      }));
+
+      let camX = 0, camY = 0, shake = 0;
+      let chamberTime = 0;
+      let maxAlertLevel = 0; // 0 silent, 1 alert, 2 hunt
+      let hintTimer = 0;
+      let titleDemoTimer = 0;
+      let lastTime = performance.now();
+
+      /* ---------------------------------------------------------
+         INPUT STATE
+      --------------------------------------------------------- */
+      const keys = {};
+      let mouse = { x: viewW / 2, y: viewH / 2, worldX: 0, worldY: 0, down: false };
+      let joy = { active: false, dx: 0, dy: 0, startX: 0, startY: 0 };
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+          e.preventDefault();
+        }
+        AudioSys.init();
+        AudioSys.resume();
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+
+        if (k === "r" && (mode === "play" || mode === "defeat" || mode === "clear")) {
+          loadChamber(chamberIndex);
+        }
+        if (k === "e" && mode === "play") {
+          throwDecoy();
+        }
+        if (k === " " && mode === "play" && !player.charging) {
+          player.charging = true;
+          player.charge = 0.05;
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = false;
+        if (k === " " && player.charging) {
+          releasePulse();
+        }
+      });
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      canvas.addEventListener("mousemove", (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+      });
+
+      canvas.addEventListener("mousedown", (e) => {
+        AudioSys.init();
+        AudioSys.resume();
+        if (mode !== "play") return;
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        if (e.button === 0) {
+          mouse.down = true;
+          player.charging = true;
+          player.charge = 0.05;
+        } else if (e.button === 2) {
+          throwDecoy(true);
+        }
+      });
+
+      window.addEventListener("mouseup", (e) => {
+        if (e.button === 0 && player.charging) {
+          mouse.down = false;
+          releasePulse();
+        }
+      });
+
+      // Touch Joystick & Buttons
+      const joyZone = document.getElementById("joystickZone");
+      const joyKnob = document.getElementById("joystickKnob");
+
+      joyZone.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioSys.init();
+        AudioSys.resume();
+        const t = e.touches[0];
+        const rect = joyZone.getBoundingClientRect();
+        joy.active = true;
+        joy.startX = rect.left + rect.width / 2;
+        joy.startY = rect.top + rect.height / 2;
+        updateJoy(t.clientX, t.clientY);
+      }, { passive: false });
+
+      joyZone.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (!joy.active) return;
+        const t = e.touches[0];
+        updateJoy(t.clientX, t.clientY);
+      }, { passive: false });
+
+      const endJoy = () => {
+        joy.active = false;
+        joy.dx = 0;
+        joy.dy = 0;
+        joyKnob.style.transform = "translate(-50%, -50%)";
+      };
+      joyZone.addEventListener("touchend", endJoy);
+      joyZone.addEventListener("touchcancel", endJoy);
+
+      function updateJoy(cx, cy) {
+        const maxR = 42;
+        let dx = cx - joy.startX;
+        let dy = cy - joy.startY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joy.dx = dx / maxR;
+        joy.dy = dy / maxR;
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      }
+
+      const touchPulseBtn = document.getElementById("touchPulseBtn");
+      touchPulseBtn.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioSys.init();
+        AudioSys.resume();
+        if (mode === "play") {
+          player.charging = true;
+          player.charge = 0.05;
+        }
+      }, { passive: false });
+      touchPulseBtn.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        if (player.charging) releasePulse();
+      }, { passive: false });
+
+      document.getElementById("touchDecoyBtn").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioSys.init();
+        AudioSys.resume();
+        if (mode === "play") throwDecoy(false);
+      }, { passive: false });
+
+      /* ---------------------------------------------------------
+         UI BUTTONS
+      --------------------------------------------------------- */
+      const titleOverlay = document.getElementById("titleOverlay");
+      const clearOverlay = document.getElementById("clearOverlay");
+      const defeatOverlay = document.getElementById("defeatOverlay");
+      const hud = document.getElementById("hud");
+      const touchControls = document.getElementById("touchControls");
+      const legendBox = document.getElementById("legendBox");
+
+      function updateMuteUI() {
+        document.getElementById("muteBtn").textContent = AudioSys.muted ? "🔇" : "🔊";
+        document.getElementById("titleMuteBtn").textContent = AudioSys.muted ? "音效：關" : "音效：開";
+      }
+
+      document.getElementById("muteBtn").addEventListener("click", () => {
+        AudioSys.init();
+        AudioSys.setMuted(!AudioSys.muted);
+        updateMuteUI();
+      });
+
+      document.getElementById("titleMuteBtn").addEventListener("click", () => {
+        AudioSys.init();
+        AudioSys.setMuted(!AudioSys.muted);
+        updateMuteUI();
+      });
+
+      document.getElementById("restartBtn").addEventListener("click", () => loadChamber(chamberIndex));
+      document.getElementById("retryClearBtn").addEventListener("click", () => loadChamber(chamberIndex));
+      document.getElementById("retryDefeatBtn").addEventListener("click", () => loadChamber(chamberIndex));
+      document.getElementById("nextBtn").addEventListener("click", () => {
+        chamberIndex++;
+        loadChamber(chamberIndex);
+      });
+      document.getElementById("legendBtn").addEventListener("click", () => {
+        legendBox.classList.toggle("open");
+      });
+
+      document.getElementById("startBtn").addEventListener("click", () => {
+        AudioSys.init();
+        AudioSys.resume();
+        titleOverlay.classList.add("hidden");
+        hud.style.display = "flex";
+        touchControls.classList.add("active");
+        chamberIndex = 0;
+        loadChamber(0);
+      });
+
+      /* ---------------------------------------------------------
+         LEVEL LOADING & GEOMETRY SEGMENTATION
+      --------------------------------------------------------- */
+      function buildWallSegments(grid) {
+        const segs = [];
+        const isSolid = (r, c) => {
+          if (r < 0 || r >= rows || c < 0 || c >= cols) return true;
+          const ch = grid[r][c];
+          return ch === "#" || ch === "G";
+        };
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const ch = grid[r][c];
+            if (ch !== "#" && ch !== "G") continue;
+            const isGate = ch === "G";
+            const x = c * TILE;
+            const y = r * TILE;
+            if (!isSolid(r - 1, c)) segs.push({ x1: x, y1: y, x2: x + TILE, y2: y, nx: 0, ny: -1, isGate });
+            if (!isSolid(r + 1, c)) segs.push({ x1: x, y1: y + TILE, x2: x + TILE, y2: y + TILE, nx: 0, ny: 1, isGate });
+            if (!isSolid(r, c - 1)) segs.push({ x1: x, y1: y, x2: x, y2: y + TILE, nx: -1, ny: 0, isGate });
+            if (!isSolid(r, c + 1)) segs.push({ x1: x + TILE, y1: y, x2: x + TILE, y2: y + TILE, nx: 1, ny: 0, isGate });
+          }
+        }
+        return segs;
+      }
+
+      function loadChamber(idx) {
+        const def = idx < CHAMBERS.length ? CHAMBERS[idx] : generateProceduralChamber(idx + 1);
+        level = def.map.map(row => row.split(""));
+        rows = level.length;
+        cols = level[0].length;
+
+        tuningForks = [];
+        switches = [];
+        gates = [];
+        sentinels = [];
+        metalTiles = [];
+        carpetTiles = [];
+        soundParticles = [];
+        waveRings = [];
+        decoys = [];
+        energyArcs = [];
+        echoHead = 0;
+        echoCount = 0;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const ch = level[r][c];
+            const cx = c * TILE + TILE / 2;
+            const cy = r * TILE + TILE / 2;
+            if (ch === "S") {
+              player.x = cx;
+              player.y = cy;
+              level[r][c] = ".";
+            } else if (ch === "E") {
+              exitPortal = { x: cx, y: cy, r, c, unlocked: false };
+              level[r][c] = ".";
+            } else if (ch === "F") {
+              tuningForks.push({ x: cx, y: cy, collected: false, glow: 0 });
+              level[r][c] = ".";
+            } else if (ch === "K") {
+              switches.push({ x: cx, y: cy, active: false, glow: 0 });
+              level[r][c] = ".";
+            } else if (ch === "G") {
+              gates.push({ r, c, x: cx, y: cy, open: false });
+            } else if (ch === "M") {
+              metalTiles.push({ r, c, x: c * TILE, y: r * TILE });
+            } else if (ch === "C") {
+              carpetTiles.push({ r, c, x: c * TILE, y: r * TILE });
+            } else if (ch === "X") {
+              sentinels.push({
+                x: cx, y: cy, homeX: cx, homeY: cy,
+                r: 14,
+                state: "PATROL", // PATROL | INVESTIGATE | HUNT
+                targetX: cx, targetY: cy,
+                path: [],
+                timer: 0,
+                thrumTimer: Math.random() * 1.2,
+                patrolDir: Math.random() * Math.PI * 2,
+                glow: 0
+              });
+              level[r][c] = ".";
+            }
+          }
+        }
+
+        wallSegments = buildWallSegments(level);
+        player.decoys = def.decoys;
+        player.charging = false;
+        player.charge = 0;
+        player.vx = 0;
+        player.vy = 0;
+        player.stepAccum = 0;
+        player.metalCooldown = 0;
+        chamberTime = 0;
+        maxAlertLevel = 0;
+        shake = 0;
+        hintTimer = 10;
+
+        mode = "play";
+        clearOverlay.classList.add("hidden");
+        defeatOverlay.classList.add("hidden");
+
+        document.getElementById("chamberTag").textContent = `CHAMBER ${String(idx + 1).padStart(2, "0")}`;
+        document.getElementById("chamberName").textContent = def.name;
+        const hb = document.getElementById("hintBar");
+        hb.textContent = def.hint || "";
+        hb.classList.remove("hidden");
+
+        updateHUD();
+        // Gentle welcome ping
+        emitSound(player.x, player.y, 190, 48, COLORS.wall, 1, false);
+        checkPortalUnlock();
+      }
+
+      function updateHUD() {
+        const forkPips = document.getElementById("forkPips");
+        forkPips.innerHTML = tuningForks
+          .map(f => `<span class="pip fork ${f.collected ? "on" : ""}"></span>`)
+          .join("");
+
+        const decoyPips = document.getElementById("decoyPips");
+        let dp = "";
+        for (let i = 0; i < 3; i++) {
+          dp += `<span class="pip decoy ${i < player.decoys ? "on" : ""}"></span>`;
+        }
+        decoyPips.innerHTML = dp;
+
+        const badge = document.getElementById("statusBadge");
+        const st = document.getElementById("statusText");
+        const hasHunt = sentinels.some(s => s.state === "HUNT");
+        const hasInv = sentinels.some(s => s.state === "INVESTIGATE");
+        badge.className = "status-badge";
+        if (hasHunt) {
+          badge.classList.add("hunt");
+          st.textContent = "被鎖定";
+        } else if (hasInv) {
+          badge.classList.add("alert");
+          st.textContent = "警戒";
+        } else {
+          st.textContent = "潛行";
+        }
+      }
+
+      function checkPortalUnlock() {
+        const allForks = tuningForks.every(f => f.collected);
+        const allSw = switches.every(s => s.active);
+        if (allForks && allSw && !exitPortal.unlocked) {
+          exitPortal.unlocked = true;
+          AudioSys.playSwitchOpen();
+          emitSound(exitPortal.x, exitPortal.y, 260, 52, COLORS.portal, 1, false);
+        }
+      }
+
+      /* ---------------------------------------------------------
+         SOUND WAVE & PARTICLE EMISSION
+      --------------------------------------------------------- */
+      function emitSound(x, y, radius, count, color, bounces, alertSentinels = true, source = "player") {
+        const speed = 290 + (radius / 420) * 140;
+        const life = radius / speed;
+        waveRings.push({
+          x, y, r: 6, maxR: radius, color, life: 0.45 + (radius / 700), maxLife: 0.45 + (radius / 700)
+        });
+
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.08;
+          soundParticles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            color,
+            life,
+            maxLife: life,
+            bouncesLeft: bounces,
+            source
+          });
+        }
+
+        if (alertSentinels) {
+          for (const s of sentinels) {
+            const d = Math.hypot(s.x - x, s.y - y);
+            if (d <= radius * 1.08) {
+              const prevState = s.state;
+              if (source === "player" && d < radius * 0.55) {
+                s.state = "HUNT";
+                maxAlertLevel = Math.max(maxAlertLevel, 2);
+                if (prevState !== "HUNT") AudioSys.playSentinelAlert(true);
+              } else {
+                if (s.state !== "HUNT") s.state = "INVESTIGATE";
+                maxAlertLevel = Math.max(maxAlertLevel, 1);
+                if (prevState === "PATROL") AudioSys.playSentinelAlert(false);
+              }
+              s.targetX = x;
+              s.targetY = y;
+              s.path = computeBFSPath(s.x, s.y, x, y);
+              s.timer = 6.0;
+            }
+          }
+          updateHUD();
+        }
+      }
+
+      function releasePulse() {
+        const power = Math.max(0.12, Math.min(1, player.charge));
+        player.charging = false;
+        player.charge = 0;
+        AudioSys.updateCharge(0);
+        AudioSys.playPulse(power);
+
+        const radius = 120 + power * 390;
+        const count = Math.floor(32 + power * 96);
+        const bounces = power > 0.55 ? 2 : 1;
+        shake = Math.max(shake, power * 7);
+        player.guideAlpha = 1.0;
+
+        emitSound(player.x, player.y, radius, count, COLORS.wall, bounces, true, "player");
+        hintTimer = Math.min(hintTimer, 1.5);
+      }
+
+      function throwDecoy(useMouse = false) {
+        if (player.decoys <= 0) return;
+        player.decoys--;
+        updateHUD();
+
+        let angle = player.facing;
+        if (useMouse) {
+          angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+        }
+        const speed = 340;
+        decoys.push({
+          x: player.x + Math.cos(angle) * 14,
+          y: player.y + Math.sin(angle) * 14,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          bounces: 3,
+          life: 4.0
+        });
+        AudioSys.playDecoyBounce(0);
+      }
+
+      /* ---------------------------------------------------------
+         COLLISION & BFS PATHFINDING
+      --------------------------------------------------------- */
+      function isWallAt(r, c) {
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return true;
+        return level[r][c] === "#" || level[r][c] === "G";
+      }
+
+      function moveCircleWithCollision(entity, dx, dy) {
+        // X axis
+        entity.x += dx;
+        resolveCircleTiles(entity);
+        // Y axis
+        entity.y += dy;
+        resolveCircleTiles(entity);
+      }
+
+      function resolveCircleTiles(e) {
+        const minC = Math.floor((e.x - e.r) / TILE);
+        const maxC = Math.floor((e.x + e.r) / TILE);
+        const minR = Math.floor((e.y - e.r) / TILE);
+        const maxR = Math.floor((e.y + e.r) / TILE);
+
+        for (let r = minR; r <= maxR; r++) {
+          for (let c = minC; c <= maxC; c++) {
+            if (!isWallAt(r, c)) continue;
+            const rx = c * TILE;
+            const ry = r * TILE;
+            const cx = Math.max(rx, Math.min(e.x, rx + TILE));
+            const cy = Math.max(ry, Math.min(e.y, ry + TILE));
+            const distX = e.x - cx;
+            const distY = e.y - cy;
+            const d2 = distX * distX + distY * distY;
+            if (d2 < e.r * e.r && d2 > 0.0001) {
+              const d = Math.sqrt(d2);
+              const overlap = e.r - d;
+              e.x += (distX / d) * overlap;
+              e.y += (distY / d) * overlap;
+            }
+          }
+        }
+      }
+
+      function computeBFSPath(sx, sy, tx, ty) {
+        const sc = Math.max(0, Math.min(cols - 1, Math.floor(sx / TILE)));
+        const sr = Math.max(0, Math.min(rows - 1, Math.floor(sy / TILE)));
+        const tc = Math.max(0, Math.min(cols - 1, Math.floor(tx / TILE)));
+        const tr = Math.max(0, Math.min(rows - 1, Math.floor(ty / TILE)));
+
+        const q = [{ r: sr, c: sc }];
+        const visited = new Set([`${sr},${sc}`]);
+        const parent = new Map();
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+        let found = false;
+        while (q.length > 0) {
+          const cur = q.shift();
+          if (cur.r === tr && cur.c === tc) {
+            found = true;
+            break;
+          }
+          for (const [dr, dc] of dirs) {
+            const nr = cur.r + dr;
+            const nc = cur.c + dc;
+            const key = `${nr},${nc}`;
+            if (!visited.has(key) && !isWallAt(nr, nc)) {
+              visited.add(key);
+              parent.set(key, cur);
+              q.push({ r: nr, c: nc });
+            }
+          }
+        }
+        if (!found) return [];
+        const path = [];
+        let cur = { r: tr, c: tc };
+        while (!(cur.r === sr && cur.c === sc)) {
+          path.push({ x: cur.c * TILE + TILE / 2, y: cur.r * TILE + TILE / 2 });
+          cur = parent.get(`${cur.r},${cur.c}`);
+          if (!cur) break;
+        }
+        path.reverse();
+        return path;
+      }
+
+      /* ---------------------------------------------------------
+         RAY-SEGMENT INTERSECTION FOR SOUND BOUNCING
+      --------------------------------------------------------- */
+      function intersectSegment(x1, y1, x2, y2, s) {
+        const x3 = s.x1, y3 = s.y1, x4 = s.x2, y4 = s.y2;
+        const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+        if (Math.abs(denom) < 1e-6) return null;
+        const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
+        const u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+          return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1), t };
+        }
+        return null;
+      }
+
+      function getTileType(x, y) {
+        const r = Math.floor(y / TILE);
+        const c = Math.floor(x / TILE);
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return "#";
+        return level[r][c];
+      }
+
+      /* ---------------------------------------------------------
+         UPDATE LOOP
+      --------------------------------------------------------- */
+      function update(dt) {
+        // Drifting dust
+        for (const p of dust) {
+          p.x = (p.x + p.vx * dt + 1) % 1;
+          p.y = (p.y + p.vy * dt + 1) % 1;
+        }
+
+        shake = Math.max(0, shake - dt * 18);
+
+        if (mode === "title") {
+          titleDemoTimer -= dt;
+          if (titleDemoTimer <= 0) {
+            titleDemoTimer = 1.65;
+            const rx = viewW * (0.2 + Math.random() * 0.6);
+            const ry = viewH * (0.25 + Math.random() * 0.5);
+            waveRings.push({ x: rx, y: ry, r: 8, maxR: 260, color: COLORS.switch, life: 1.5, maxLife: 1.5 });
+          }
+          for (let i = waveRings.length - 1; i >= 0; i--) {
+            const w = waveRings[i];
+            w.life -= dt;
+            w.r = w.maxR * (1 - w.life / w.maxLife);
+            if (w.life <= 0) waveRings.splice(i, 1);
+          }
+          return;
+        }
+
+        if (mode !== "play") return;
+
+        chamberTime += dt;
+        if (hintTimer > 0) {
+          hintTimer -= dt;
+          if (hintTimer <= 0) document.getElementById("hintBar").classList.add("hidden");
+        }
+
+        // Camera smoothly centers the chamber
+        const mapW = cols * TILE;
+        const mapH = rows * TILE;
+        const targetCamX = (viewW - mapW) / 2;
+        const targetCamY = (viewH - mapH) / 2;
+        camX += (targetCamX - camX) * 0.14;
+        camY += (targetCamY - camY) * 0.14;
+        mouse.worldX = mouse.x - camX;
+        mouse.worldY = mouse.y - camY;
+
+        // Player Movement
+        let ix = 0, iy = 0;
+        if (keys["w"] || keys["arrowup"]) iy -= 1;
+        if (keys["s"] || keys["arrowdown"]) iy += 1;
+        if (keys["a"] || keys["arrowleft"]) ix -= 1;
+        if (keys["d"] || keys["arrowright"]) ix += 1;
+        if (joy.active) {
+          ix += joy.dx;
+          iy += joy.dy;
+        }
+
+        const mag = Math.hypot(ix, iy);
+        const tiptoe = !!keys["shift"];
+        const speed = tiptoe ? 78 : 158;
+
+        if (mag > 0.01) {
+          ix /= mag;
+          iy /= mag;
+          player.facing = Math.atan2(iy, ix);
+          moveCircleWithCollision(player, ix * speed * dt, iy * speed * dt);
+
+          const tile = getTileType(player.x, player.y);
+          player.stepAccum += speed * dt;
+          if (tile === "M" && player.metalCooldown <= 0) {
+            player.metalCooldown = 0.65;
+            AudioSys.playMetalStep();
+            emitSound(player.x, player.y, 265, 58, COLORS.metal, 2, true, "player");
+          } else if (tile !== "C" && !tiptoe && player.stepAccum >= 52) {
+            player.stepAccum = 0;
+            emitSound(player.x, player.y, 82, 18, COLORS.wall, 0, true, "player");
+          }
+        }
+        player.metalCooldown = Math.max(0, player.metalCooldown - dt);
+        player.guideAlpha = Math.max(0, player.guideAlpha - dt * 0.45);
+
+        // Pulse charging
+        if (player.charging) {
+          player.charge = Math.min(1, player.charge + dt * 0.85);
+          AudioSys.updateCharge(player.charge);
+        }
+
+        // Collect tuning forks
+        for (let i = 0; i < tuningForks.length; i++) {
+          const f = tuningForks[i];
+          f.glow = Math.max(0, f.glow - dt * 1.2);
+          if (!f.collected && Math.hypot(player.x - f.x, player.y - f.y) < player.r + 16) {
+            f.collected = true;
+            AudioSys.playFork(i);
+            emitSound(f.x, f.y, 175, 42, COLORS.fork, 1, false);
+            checkPortalUnlock();
+            updateHUD();
+          }
+        }
+
+        for (const sw of switches) {
+          sw.glow = Math.max(0, sw.glow - dt * 1.2);
+        }
+
+        // Enter unlocked Exit Portal
+        if (exitPortal.unlocked && Math.hypot(player.x - exitPortal.x, player.y - exitPortal.y) < 28) {
+          completeChamber();
+          return;
+        }
+
+        // Update Decoys
+        for (let i = decoys.length - 1; i >= 0; i--) {
+          const d = decoys[i];
+          d.life -= dt;
+          const nx = d.x + d.vx * dt;
+          const ny = d.y + d.vy * dt;
+          let bounced = false;
+
+          for (const s of wallSegments) {
+            const hit = intersectSegment(d.x, d.y, nx, ny, s);
+            if (hit) {
+              const dot = d.vx * s.nx + d.vy * s.ny;
+              d.vx = (d.vx - 2 * dot * s.nx) * 0.82;
+              d.vy = (d.vy - 2 * dot * s.ny) * 0.82;
+              d.x = hit.x + s.nx * 3;
+              d.y = hit.y + s.ny * 3;
+              d.bounces--;
+              bounced = true;
+              AudioSys.playDecoyBounce(3 - d.bounces);
+              emitSound(d.x, d.y, 240, 56, COLORS.decoy, 1, true, "decoy");
+              checkSwitchHit(d.x, d.y, 44);
+              break;
+            }
+          }
+          if (!bounced) {
+            d.x = nx;
+            d.y = ny;
+          }
+          addEcho(d.x, d.y, 0, COLORS.decoy, 0.7, 2.0);
+          if (d.bounces <= 0 || d.life <= 0) decoys.splice(i, 1);
+        }
+
+        // Update Sound Particles (True bouncing raycast physics)
+        for (let i = soundParticles.length - 1; i >= 0; i--) {
+          const p = soundParticles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            soundParticles.splice(i, 1);
+            continue;
+          }
+
+          const nx = p.x + p.vx * dt;
+          const ny = p.y + p.vy * dt;
+          let hitSeg = null;
+          let closest = null;
+
+          for (const s of wallSegments) {
+            const h = intersectSegment(p.x, p.y, nx, ny, s);
+            if (h && (!closest || h.t < closest.t)) {
+              closest = h;
+              hitSeg = s;
+            }
+          }
+
+          // Check switch hit
+          checkSwitchHit(nx, ny, 22);
+
+          // Highlight forks & sentinels
+          for (const f of tuningForks) {
+            if (!f.collected && Math.hypot(nx - f.x, ny - f.y) < 18) f.glow = 1;
+          }
+          for (const sw of switches) {
+            if (Math.hypot(nx - sw.x, ny - sw.y) < 22) sw.glow = 1;
+          }
+          for (const sen of sentinels) {
+            if (Math.hypot(nx - sen.x, ny - sen.y) < 22) sen.glow = 1;
+          }
+
+          if (hitSeg) {
+            const col = hitSeg.isGate ? COLORS.switch : p.color;
+            addEcho(closest.x, closest.y, Math.atan2(hitSeg.y2 - hitSeg.y1, hitSeg.x2 - hitSeg.x1), col, 3.0, 2.6);
+            if (p.bouncesLeft > 0) {
+              const dot = p.vx * hitSeg.nx + p.vy * hitSeg.ny;
+              p.vx = (p.vx - 2 * dot * hitSeg.nx) * 0.85;
+              p.vy = (p.vy - 2 * dot * hitSeg.ny) * 0.85;
+              p.x = closest.x + hitSeg.nx * 1.5;
+              p.y = closest.y + hitSeg.ny * 1.5;
+              p.bouncesLeft--;
+            } else {
+              soundParticles.splice(i, 1);
+            }
+          } else {
+            p.x = nx;
+            p.y = ny;
+            // Dampen over carpet
+            if (getTileType(p.x, p.y) === "C") {
+              p.life -= dt * 1.8;
+            }
+          }
+        }
+
+        // Wave rings & arcs
+        for (let i = waveRings.length - 1; i >= 0; i--) {
+          const w = waveRings[i];
+          w.life -= dt;
+          w.r = w.maxR * (1 - w.life / w.maxLife);
+          if (w.life <= 0) waveRings.splice(i, 1);
+        }
+        for (let i = energyArcs.length - 1; i >= 0; i--) {
+          energyArcs[i].life -= dt;
+          if (energyArcs[i].life <= 0) energyArcs.splice(i, 1);
+        }
+
+        // Update Sentinels
+        for (const s of sentinels) {
+          s.glow = Math.max(0, s.glow - dt * 0.85);
+          s.thrumTimer -= dt;
+          if (s.thrumTimer <= 0) {
+            s.thrumTimer = s.state === "HUNT" ? 0.65 : 1.9;
+            emitSound(s.x, s.y, s.state === "HUNT" ? 130 : 76, 16, COLORS.enemy, 0, false);
+          }
+
+          // Proximity detection
+          const distP = Math.hypot(player.x - s.x, player.y - s.y);
+          if (distP < 42 && s.state !== "HUNT") {
+            s.state = "HUNT";
+            maxAlertLevel = 2;
+            AudioSys.playSentinelAlert(true);
+            updateHUD();
+          }
+
+          if (distP < s.r + player.r - 2) {
+            triggerDefeat();
+            return;
+          }
+
+          if (s.state === "INVESTIGATE" || s.state === "HUNT") {
+            s.timer -= dt;
+            const moveSpeed = s.state === "HUNT" ? 128 : 88;
+            if (s.path.length > 0) {
+              const next = s.path[0];
+              const dx = next.x - s.x;
+              const dy = next.y - s.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 8) {
+                s.path.shift();
+              } else {
+                moveCircleWithCollision(s, (dx / d) * moveSpeed * dt, (dy / d) * moveSpeed * dt);
+              }
+            }
+            if (s.timer <= 0 && s.path.length === 0) {
+              s.state = "PATROL";
+              updateHUD();
+            }
+          } else {
+            // Gentle patrol drift
+            const dx = Math.cos(s.patrolDir) * 44 * dt;
+            const dy = Math.sin(s.patrolDir) * 44 * dt;
+            const oldX = s.x, oldY = s.y;
+            moveCircleWithCollision(s, dx, dy);
+            if (Math.hypot(s.x - oldX, s.y - oldY) < 0.25) {
+              s.patrolDir += Math.PI * (0.65 + Math.random() * 0.7);
+            }
+          }
+        }
+      }
+
+      function checkSwitchHit(x, y, radius) {
+        for (const sw of switches) {
+          if (!sw.active && Math.hypot(x - sw.x, y - sw.y) < radius) {
+            sw.active = true;
+            sw.glow = 1;
+            for (const g of gates) {
+              g.open = true;
+              level[g.r][g.c] = ".";
+              energyArcs.push({ x1: sw.x, y1: sw.y, x2: g.x, y2: g.y, life: 1.4, maxLife: 1.4 });
+            }
+            wallSegments = buildWallSegments(level);
+            AudioSys.playSwitchOpen();
+            emitSound(sw.x, sw.y, 200, 44, COLORS.switch, 1, false);
+            checkPortalUnlock();
+          }
+        }
+      }
+
+      function completeChamber() {
+        mode = "clear";
+        const reached = chamberIndex + 2;
+        if (reached > bestChamber) {
+          bestChamber = reached;
+          localStorage.setItem(STORAGE_KEY, String(bestChamber));
+          document.getElementById("bestChamberText").textContent = String(bestChamber).padStart(2, "0");
+        }
+
+        const mins = Math.floor(chamberTime / 60);
+        const secs = Math.floor(chamberTime % 60);
+        document.getElementById("clearTime").textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        document.getElementById("clearTag").textContent = `CHAMBER ${String(chamberIndex + 1).padStart(2, "0")} CLEARED`;
+
+        let rank = "共鳴 B";
+        if (maxAlertLevel < 2) rank = "幽影 S";
+        else if (chamberTime < 45) rank = "靜音 A";
+        document.getElementById("clearRank").textContent = rank;
+
+        const alertText = maxAlertLevel === 0 ? "完全隱匿" : maxAlertLevel === 1 ? "曾引起警戒" : "曾被獵手鎖定";
+        document.getElementById("clearAlert").textContent = alertText;
+        clearOverlay.classList.remove("hidden");
+      }
+
+      function triggerDefeat() {
+        mode = "defeat";
+        shake = 14;
+        AudioSys.playSentinelAlert(true);
+        emitSound(player.x, player.y, 280, 72, COLORS.enemy, 1, false);
+        defeatOverlay.classList.remove("hidden");
+      }
+
+      /* ---------------------------------------------------------
+         RENDER LOOP
+      --------------------------------------------------------- */
+      function render(dt) {
+        // Pure deep charcoal background (no muddy residue)
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Ambient dust
+        ctx.fillStyle = "rgba(240, 223, 194, 0.14)";
+        for (const p of dust) {
+          ctx.beginPath();
+          ctx.arc(p.x * viewW, p.y * viewH, p.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (mode === "title") {
+          for (const w of waveRings) {
+            const a = Math.max(0, w.life / w.maxLife) * 0.35;
+            ctx.strokeStyle = `rgba(76, 201, 240, ${a})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          return;
+        }
+
+        ctx.save();
+        const sx = (Math.random() - 0.5) * shake;
+        const sy = (Math.random() - 0.5) * shake;
+        ctx.translate(camX + sx, camY + sy);
+
+        // Metal plates & dampening carpet (subtle floor patches)
+        for (const m of metalTiles) {
+          ctx.fillStyle = "rgba(201, 123, 66, 0.12)";
+          ctx.fillRect(m.x + 2, m.y + 2, TILE - 4, TILE - 4);
+        }
+        for (const c of carpetTiles) {
+          ctx.fillStyle = "rgba(47, 60, 102, 0.25)";
+          ctx.fillRect(c.x + 2, c.y + 2, TILE - 4, TILE - 4);
+        }
+
+        // Phosphor memory marks (ring buffer)
+        for (let i = 0; i < echoCount; i++) {
+          const e = echoes[i];
+          if (!e) continue;
+          e.life -= dt;
+          if (e.life <= 0) continue;
+          const alpha = e.life / e.maxLife;
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.fillStyle = e.color;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size * (0.7 + alpha * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Expanding wavefront rings
+        for (const w of waveRings) {
+          const a = Math.max(0, w.life / w.maxLife) * 0.42;
+          ctx.strokeStyle = w.color;
+          ctx.globalAlpha = a;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Energy arcs linking switch -> gate
+        for (const arc of energyArcs) {
+          const a = arc.life / arc.maxLife;
+          ctx.strokeStyle = COLORS.switch;
+          ctx.globalAlpha = a;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(arc.x1, arc.y1);
+          ctx.lineTo(arc.x2, arc.y2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Tuning forks
+        for (const f of tuningForks) {
+          if (f.collected) continue;
+          const vis = Math.max(0.28, f.glow);
+          ctx.save();
+          ctx.globalAlpha = vis;
+          ctx.strokeStyle = COLORS.fork;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 9 + Math.sin(performance.now() * 0.006) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = COLORS.fork;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Harmonic switches
+        for (const sw of switches) {
+          ctx.save();
+          ctx.globalAlpha = sw.active ? 0.9 : Math.max(0.32, sw.glow);
+          ctx.strokeStyle = COLORS.switch;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.rect(sw.x - 10, sw.y - 10, 20, 20);
+          ctx.stroke();
+          if (sw.active) {
+            ctx.fillStyle = "rgba(76, 201, 240, 0.35)";
+            ctx.fillRect(sw.x - 8, sw.y - 8, 16, 16);
+          }
+          ctx.restore();
+        }
+
+        // Exit portal
+        ctx.save();
+        ctx.strokeStyle = exitPortal.unlocked ? COLORS.portal : "rgba(46, 196, 182, 0.25)";
+        ctx.lineWidth = exitPortal.unlocked ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.arc(exitPortal.x, exitPortal.y, 16 + Math.sin(performance.now() * 0.005) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        if (exitPortal.unlocked) {
+          ctx.fillStyle = "rgba(46, 196, 182, 0.18)";
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Sentinels
+        for (const s of sentinels) {
+          const vis = s.state === "HUNT" ? 1 : Math.max(0.24, s.glow);
+          ctx.save();
+          ctx.globalAlpha = vis;
+          ctx.strokeStyle = s.state === "INVESTIGATE" ? COLORS.fork : COLORS.enemy;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = s.state === "INVESTIGATE" ? "rgba(255,209,102,0.18)" : "rgba(255,61,104,0.22)";
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Active Decoys
+        for (const d of decoys) {
+          ctx.fillStyle = COLORS.decoy;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Player ambient halo (~60px)
+        const halo = ctx.createRadialGradient(player.x, player.y, 4, player.x, player.y, 62);
+        halo.addColorStop(0, "rgba(232, 244, 248, 0.14)");
+        halo.addColorStop(1, "rgba(232, 244, 248, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 62, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle spatial guidance tick toward nearest uncollected fork or unlocked exit
+        if (player.guideAlpha > 0.02) {
+          let target = exitPortal.unlocked ? exitPortal : null;
+          if (!target) {
+            let bestD = Infinity;
+            for (const f of tuningForks) {
+              if (!f.collected) {
+                const d = Math.hypot(f.x - player.x, f.y - player.y);
+                if (d < bestD) { bestD = d; target = f; }
+              }
+            }
+          }
+          if (target) {
+            const ang = Math.atan2(target.y - player.y, target.x - player.x);
+            ctx.save();
+            ctx.strokeStyle = exitPortal.unlocked ? COLORS.portal : COLORS.fork;
+            ctx.globalAlpha = player.guideAlpha * 0.7;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 26, ang - 0.35, ang + 0.35);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Charge ring around player
+        if (player.charging) {
+          ctx.strokeStyle = COLORS.switch;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, 18 + player.charge * 34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Player dot
+        ctx.fillStyle = COLORS.player;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /* ---------------------------------------------------------
+         MAIN LOOP
+      --------------------------------------------------------- */
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render(dt);
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
