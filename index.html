@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>這個介面在騙你｜This UI Is Lying</title>
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #141925;
+      --card-elevated: #1b2232;
+      --border: #262e40;
+      --text: #f5f7fa;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --lime: #a3e635;
+      --coral: #fb7185;
+      --amber: #fbbf24;
+      --violet: #c084fc;
+      --radius: 18px;
+      --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Subtle radial glow & architectural grid backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.10), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(192, 132, 252, 0.10), transparent 42%),
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 14px 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Shared Buttons */
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 52px;
+      border-radius: 14px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #081018;
+      background: linear-gradient(135deg, var(--cyan), #7dd3fc);
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: #232c41;
+    }
+
+    /* Top Header / HUD */
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(20, 25, 37, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .hud-pill.combo {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+      background: rgba(251, 191, 36, 0.08);
+    }
+
+    .hud-pill.score {
+      color: var(--cyan);
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      min-height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+    }
+
+    .icon-btn.text-sm {
+      padding: 0 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .hearts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+    }
+
+    /* Main Card */
+    .card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+    }
+
+    .stage-enter {
+      animation: stageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stageEnter {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .shake {
+      animation: cardShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes cardShake {
+      10%, 90% { transform: translateX(-4px); }
+      20%, 80% { transform: translateX(6px); }
+      30%, 50%, 70% { transform: translateX(-8px); }
+      40%, 60% { transform: translateX(8px); }
+    }
+
+    /* Timer Bar */
+    .timer-track {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--lime));
+      transform-origin: left center;
+      transition: background-color 0.2s ease;
+    }
+
+    .timer-fill.urgent {
+      background: linear-gradient(90deg, var(--coral), var(--amber));
+      animation: pulseUrgent 0.45s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseUrgent {
+      from { opacity: 0.72; }
+      to { opacity: 1; }
+    }
+
+    /* Stage Header */
+    .stage-header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stage-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .stage-instruction {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 900;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .stage-body {
+      position: relative;
+      padding: 20px 18px 22px;
+      min-height: 295px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* Title Screen */
+    .title-card {
+      padding: 30px 22px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .badge-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .glitch-title {
+      position: relative;
+      font-size: clamp(2rem, 8vw, 2.75rem);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      margin: 0;
+      line-height: 1.15;
+      color: var(--text);
+      text-shadow:
+        -2px 0 rgba(56, 189, 248, 0.75),
+        2px 0 rgba(251, 113, 133, 0.75);
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .mode-selector {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .mode-pill {
+      min-height: 62px;
+      padding: 10px 10px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      text-align: center;
+    }
+
+    .mode-pill.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25) inset;
+    }
+
+    .mode-pill-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .mode-pill-best {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .gag-check-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      margin-top: -4px;
+    }
+
+    .gag-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      cursor: pointer;
+      min-height: 36px;
+      padding: 2px 8px;
+      border-radius: 8px;
+    }
+
+    .gag-check input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .gag-caption {
+      min-height: 18px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--coral);
+    }
+
+    .note-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Inter-Stage Reveal Overlay */
+    .reveal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 20px;
+      gap: 10px;
+      z-index: 30;
+      cursor: pointer;
+      animation: fadeIn 0.16s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .reveal-badge {
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .reveal-badge.win { color: var(--lime); }
+    .reveal-badge.fail { color: var(--coral); }
+
+    .reveal-delta {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--amber);
+    }
+
+    .reveal-truth-box {
+      max-width: 390px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.93rem;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .reveal-truth-label {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .reveal-skip {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Stage Specific Components */
+    .btn-row {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .game-btn {
+      min-width: 112px;
+      min-height: 52px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+
+    .grid-2x2 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .stroop-btn {
+      min-height: 76px;
+      border-radius: 14px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Stage 3: Dodging Button */
+    .dodge-arena {
+      position: relative;
+      width: 100%;
+      height: 230px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .dodge-btn {
+      position: absolute;
+      min-width: 132px;
+      min-height: 48px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: #1c1300;
+      background: linear-gradient(135deg, #fde047, #fbbf24);
+      box-shadow: 0 8px 22px rgba(251, 191, 36, 0.35);
+      transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    /* Stage 4: Don't Press */
+    .dont-press-btn {
+      width: 168px;
+      height: 168px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 30%, #ff7b93, #e11d48 70%, #9f1239);
+      color: #fff;
+      font-size: 1.25rem;
+      font-weight: 900;
+      box-shadow:
+        0 14px 36px rgba(225, 29, 72, 0.45),
+        0 0 0 6px rgba(251, 113, 133, 0.15);
+      animation: temptPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes temptPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.055); }
+    }
+
+    .fake-popup-toast {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      left: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: #1e293b;
+      border: 1.5px solid var(--amber);
+      color: var(--amber);
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      animation: slideUp 0.25s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(18px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Stage 5: Sleeping Progress */
+    .sleep-bar-wrap {
+      position: relative;
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .sleep-bar-track {
+      position: relative;
+      width: 100%;
+      height: 36px;
+      border-radius: 999px;
+      background: #0d121d;
+      border: 1.5px solid #2b354b;
+      overflow: hidden;
+    }
+
+    .sleep-bar-fill {
+      height: 100%;
+      width: 15%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      transition: width 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sleep-bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+
+    .zzz-float {
+      position: absolute;
+      top: -10px;
+      right: 12px;
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--violet);
+      animation: floatZ 1.4s ease-in-out infinite;
+    }
+
+    @keyframes floatZ {
+      0%, 100% { transform: translateY(0) rotate(-6deg); opacity: 0.8; }
+      50% { transform: translateY(-9px) rotate(6deg); opacity: 1; }
+    }
+
+    /* Stage 6: Size Illusion */
+    .size-card {
+      position: relative;
+      min-height: 98px;
+      border-radius: 14px;
+      background: var(--card-elevated);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .size-card.done {
+      border-color: var(--lime);
+      background: rgba(163, 230, 53, 0.12);
+      color: var(--lime);
+      pointer-events: none;
+    }
+
+    .step-badge {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: #111827;
+    }
+
+    /* Stage 7: Fake Crash Modal */
+    .fake-modal {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      background: #1a2030;
+      border: 1.5px solid #334155;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+    }
+
+    .fake-modal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #252f44;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--coral);
+    }
+
+    .fake-close-x {
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 900;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .fake-modal-body {
+      padding: 18px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 0.98rem;
+      line-height: 1.5;
+    }
+
+    .mini-taunt {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: var(--amber);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Stage 9: Reverse Slider */
+    .slider-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .vol-readout {
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: var(--cyan);
+    }
+
+    .slider-labels {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .reverse-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--lime), var(--cyan), #252f44);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .reverse-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #fff;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    .reverse-range::-moz-range-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #fff;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    /* Stage 10: Odd Color Word */
+    .inline-trap-btn {
+      display: inline;
+      padding: 2px 6px;
+      margin: 0 2px;
+      border-radius: 8px;
+      color: var(--coral);
+      border-bottom: 2px dotted var(--amber);
+      font-weight: 900;
+      font-size: inherit;
+      background: rgba(251, 113, 133, 0.08);
+    }
+
+    .circle-grid-3x3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      padding: 8px 0;
+    }
+
+    .same-circle {
+      width: 66px;
+      height: 66px;
+      border-radius: 999px;
+      background: var(--cyan);
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Stage 11: Captcha */
+    .captcha-tile {
+      position: relative;
+      min-height: 108px;
+      border-radius: 14px;
+      background: var(--card-elevated);
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 4px;
+    }
+
+    .captcha-tile.selected {
+      border-color: var(--lime);
+      background: rgba(163, 230, 53, 0.12);
+    }
+
+    .captcha-check {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: #111827;
+      font-size: 0.85rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sticky-note {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #fef08a;
+      color: #1e293b;
+      font-size: 0.65rem;
+      font-weight: 900;
+      transform: rotate(-4deg);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    /* Stage 12: Dark Pattern */
+    .vip-box {
+      width: 100%;
+      padding: 18px 16px 14px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #1d1b32, #141925);
+      border: 1.5px solid rgba(192, 132, 252, 0.35);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .vip-title {
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: var(--amber);
+      margin: 0;
+    }
+
+    .vip-desc {
+      margin: 0;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .vip-cta-giant {
+      width: 100%;
+      min-height: 56px;
+      padding: 12px;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 900;
+      color: #1a1000;
+      background: linear-gradient(135deg, #fde047, #fb923c);
+      box-shadow: 0 10px 26px rgba(251, 146, 60, 0.35);
+    }
+
+    .vip-mid-btn {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: #283247;
+      border: 1px solid #3c4a66;
+    }
+
+    .vip-safe-link {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Results Screen */
+    .results-card {
+      padding: 24px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      margin: 0 auto;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      background: rgba(192, 132, 252, 0.14);
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      color: var(--violet);
+    }
+
+    .rank-title {
+      margin: 0;
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .rank-sub {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 12px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .breakdown-tile {
+      min-height: 46px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1.5px solid transparent;
+    }
+
+    .breakdown-tile.win {
+      background: rgba(163, 230, 53, 0.12);
+      border-color: rgba(163, 230, 53, 0.35);
+      color: var(--lime);
+    }
+
+    .breakdown-tile.fail {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.35);
+      color: var(--coral);
+    }
+
+    .breakdown-detail {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--lime);
+      color: #0b1116;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      z-index: 200;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.74rem;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="app-shell">
+    <div class="container">
+      <!-- HUD (shown during play) -->
+      <header id="hud" class="hud hidden">
+        <div class="hud-left">
+          <button id="btn-exit" class="icon-btn text-sm" type="button">回首頁</button>
+          <span id="hud-stage" class="hud-pill tabular">第 1 / 12 關</span>
+          <span id="hud-hearts" class="hearts" aria-label="剩餘愛心">❤️❤️❤️❤️</span>
+        </div>
+        <div class="hud-right">
+          <span id="hud-combo" class="hud-pill combo tabular hidden">連勝 x0</span>
+          <span id="hud-score" class="hud-pill score tabular">0 分</span>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="音效開關">🔊</button>
+        </div>
+      </header>
+
+      <!-- Title Screen -->
+      <section id="screen-title" class="card title-card">
+        <span class="badge-top">🎮 反直覺微遊戲挑戰</span>
+        <h1 class="glitch-title">這個介面在騙你</h1>
+        <p class="title-sub">規則很簡單。真的。</p>
+
+        <div class="mode-selector">
+          <button id="mode-standard" class="mode-pill active" type="button">
+            <span class="mode-pill-title">標準闖關（12 關）</span>
+            <span id="best-standard" class="mode-pill-best tabular">最高 0 分</span>
+          </button>
+          <button id="mode-endless" class="mode-pill" type="button">
+            <span class="mode-pill-title">無盡混亂</span>
+            <span id="best-endless" class="mode-pill-best tabular">最高 0 分</span>
+          </button>
+        </div>
+
+        <button id="btn-start" class="btn-primary" type="button">開始遊戲</button>
+
+        <div class="gag-check-wrap">
+          <label class="gag-check">
+            <input id="gag-checkbox" type="checkbox" checked />
+            <span>我已閱讀並放棄信任這個網站</span>
+          </label>
+          <div id="gag-caption" class="gag-caption"></div>
+        </div>
+
+        <span class="note-pill">支援手機／電腦・靜音也能玩</span>
+      </section>
+
+      <!-- Gameplay Screen -->
+      <section id="screen-game" class="card hidden">
+        <div class="timer-track">
+          <div id="timer-fill" class="timer-fill"></div>
+        </div>
+        <div class="stage-header">
+          <div class="stage-meta">
+            <span id="stage-tag">暖身陷阱</span>
+            <span id="timer-text" class="tabular">8.0s</span>
+          </div>
+          <h2 id="stage-instruction" class="stage-instruction">指令</h2>
+        </div>
+        <div id="stage-body" class="stage-body"></div>
+
+        <!-- Inter-stage Reveal Overlay -->
+        <div id="reveal-overlay" class="reveal-overlay hidden">
+          <div id="reveal-badge" class="reveal-badge win">✓ 抓包成功！</div>
+          <div id="reveal-delta" class="reveal-delta tabular">+150 分</div>
+          <div class="reveal-truth-box">
+            <div class="reveal-truth-label">真相揭曉</div>
+            <div id="reveal-truth">說明文字</div>
+          </div>
+          <div class="reveal-skip">點一下立即跳下一關</div>
+        </div>
+      </section>
+
+      <!-- Results Screen -->
+      <section id="screen-results" class="card results-card hidden">
+        <span id="res-mode-badge" class="rank-badge">標準闖關結算</span>
+        <h2 id="res-rank-title" class="rank-title">反詐騙大師</h2>
+        <p id="res-rank-sub" class="rank-sub">連 UI 設計師都騙不了你</p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">總分</div>
+            <div id="res-score" class="stat-value tabular" style="color: var(--cyan);">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">通關數</div>
+            <div id="res-cleared" class="stat-value tabular" style="color: var(--lime);">0 / 12</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">正確率</div>
+            <div id="res-accuracy" class="stat-value tabular">0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">最高連勝 / 用時</div>
+            <div id="res-combo-time" class="stat-value tabular" style="font-size: 1.08rem;">x0 / 0.0s</div>
+          </div>
+        </div>
+
+        <div id="breakdown-wrap" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div id="breakdown-grid" class="breakdown-grid"></div>
+          <div id="breakdown-detail" class="breakdown-detail hidden"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+          <button id="btn-copy" class="btn-primary" type="button">複製戰績</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <button id="btn-retry" class="btn-secondary" type="button">再挑戰一次</button>
+            <button id="btn-switch-endless" class="btn-secondary" type="button">挑戰無盡混亂</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="footer-note">單檔網頁遊戲・支援手機與電腦・Made with AI</div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* -----------------------------
+         1. Audio Engine (Web Audio API)
+      ----------------------------- */
+      let audioCtx = null;
+      let isMuted = false;
+
+      function unlockAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.12, slideTo = null) {
+        if (isMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.01);
+        } catch (_) {}
+      }
+
+      const SFX = {
+        pop: () => playTone(520, 0.06, "triangle", 0.1, 680),
+        dodge: () => playTone(440, 0.08, "sine", 0.1, 820),
+        tick: () => playTone(880, 0.04, "square", 0.035),
+        win: () => {
+          playTone(523.25, 0.1, "triangle", 0.12);
+          setTimeout(() => playTone(659.25, 0.1, "triangle", 0.12), 70);
+          setTimeout(() => playTone(783.99, 0.18, "triangle", 0.13), 140);
+        },
+        fail: () => {
+          playTone(260, 0.18, "sawtooth", 0.1, 130);
+          setTimeout(() => playTone(165, 0.22, "sawtooth", 0.09, 95), 90);
+        },
+        fanfare: () => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            setTimeout(() => playTone(f, 0.2, "triangle", 0.12), i * 95);
+          });
+        }
+      };
+
+      /* -----------------------------
+         2. Confetti Canvas Overlay
+      ----------------------------- */
+      const confettiCanvas = document.getElementById("confetti-canvas");
+      const cCtx = confettiCanvas.getContext("2d");
+      let particles = [];
+      let confettiRAF = null;
+
+      function resizeCanvas() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      function launchConfetti(count = 48) {
+        const colors = ["#38bdf8", "#a3e635", "#fbbf24", "#fb7185", "#c084fc"];
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 140,
+            y: window.innerHeight * 0.38 + (Math.random() - 0.5) * 60,
+            vx: (Math.random() - 0.5) * 12,
+            vy: -Math.random() * 10 - 3,
+            size: Math.random() * 7 + 4,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.3,
+            life: 1
+          });
+        }
+        if (!confettiRAF) animateConfetti();
+      }
+
+      function animateConfetti() {
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.34;
+          p.rot += p.vRot;
+          p.life -= 0.015;
+          cCtx.save();
+          cCtx.globalAlpha = Math.max(0, p.life);
+          cCtx.translate(p.x, p.y);
+          cCtx.rotate(p.rot);
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          cCtx.restore();
+        });
+        particles = particles.filter((p) => p.life > 0);
+        if (particles.length > 0) {
+          confettiRAF = requestAnimationFrame(animateConfetti);
+        } else {
+          confettiRAF = null;
+          cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+
+      /* -----------------------------
+         3. Persistence (localStorage)
+      ----------------------------- */
+      const STORAGE_KEY = "this_ui_is_lying_v1";
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return { standardBest: 0, endlessBest: 0, bestCombo: 0 };
+      }
+
+      function saveStats(stats) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+        } catch (_) {}
+      }
+
+      function updateBestDisplay() {
+        const s = loadStats();
+        document.getElementById("best-standard").textContent = `最高 ${s.standardBest} 分`;
+        document.getElementById("best-endless").textContent = `最高 ${s.endlessBest} 分`;
+      }
+
+      /* -----------------------------
+         4. Utility Helpers
+      ----------------------------- */
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function showToast(msg) {
+        const existing = document.querySelector(".toast-bar");
+        if (existing) existing.remove();
+        const el = document.createElement("div");
+        el.className = "toast-bar";
+        el.textContent = msg;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2000);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("已複製！貼去給同學看");
+        } catch (_) {
+          showToast("複製失敗，請手動選取");
+        }
+        document.body.removeChild(ta);
+      }
+
+      /* -----------------------------
+         5. Stage Definitions (12 + 1 Bonus)
+      ----------------------------- */
+      function buildStages(mode) {
+        const stages = [
+          {
+            id: "s1",
+            name: "暖身陷阱",
+            time: 8,
+            instruction: "點一下「確定」",
+            truth: "綠色那顆寫的是「確認」，紅色才寫「確定」！不要只看顏色就點。",
+            render(container, api) {
+              const row = document.createElement("div");
+              row.className = "btn-row";
+              const btns = [
+                { label: "確認", bg: "#22c55e", color: "#052e16", ok: false },
+                { label: "取消", bg: "#475569", color: "#f8fafc", ok: false },
+                { label: "確定", bg: "#ef4444", color: "#ffffff", ok: true }
+              ];
+              btns.forEach((b) => {
+                const el = document.createElement("button");
+                el.className = "game-btn";
+                el.textContent = b.label;
+                el.style.background = b.bg;
+                el.style.color = b.color;
+                el.addEventListener("click", () => (b.ok ? api.win() : api.fail()));
+                row.appendChild(el);
+              });
+              container.appendChild(row);
+            }
+          },
+          {
+            id: "s2",
+            name: "顏色詐欺",
+            time: 9,
+            instruction: "點選「字體顏色」是藍色的按鈕",
+            truth: "底色跟字面意思都在騙你，真正要看的是「字本身」的顏色！",
+            render(container, api) {
+              const grid = document.createElement("div");
+              grid.className = "grid-2x2";
+              const items = shuffle([
+                { text: "藍色", bg: "#ef4444", color: "#fde047", ok: false },
+                { text: "綠色", bg: "#2563eb", color: "#ffffff", ok: false },
+                { text: "黃色", bg: "#0f172a", color: "#38bdf8", ok: true },
+                { text: "黑色", bg: "#16a34a", color: "#fb7185", ok: false }
+              ]);
+              items.forEach((it) => {
+                const el = document.createElement("button");
+                el.className = "stroop-btn";
+                el.textContent = it.text;
+                el.style.background = it.bg;
+                el.style.color = it.color;
+                el.addEventListener("click", () => (it.ok ? api.win() : api.fail()));
+                grid.appendChild(el);
+              });
+              container.appendChild(grid);
+            }
+          },
+          {
+            id: "s3",
+            name: "逃跑的按鈕",
+            time: 10,
+            instruction: "點擊「領取 100 分」按鈕",
+            truth: "這個按鈕很欠打，但追著按第三下它就投降了。",
+            render(container, api) {
+              const counter = document.createElement("div");
+              counter.style.fontSize = "0.85rem";
+              counter.style.fontWeight = "700";
+              counter.style.color = "var(--amber)";
+              counter.textContent = "已閃避 0 / 2";
+
+              const arena = document.createElement("div");
+              arena.className = "dodge-arena";
+
+              const btn = document.createElement("button");
+              btn.className = "dodge-btn";
+              btn.textContent = "領取 100 分";
+              btn.style.left = "50%";
+              btn.style.top = "50%";
+              btn.style.transform = "translate(-50%, -50%)";
+
+              let dodges = 0;
+              btn.addEventListener("click", () => {
+                if (dodges < 2) {
+                  dodges++;
+                  SFX.dodge();
+                  counter.textContent = `已閃避 ${dodges} / 2`;
+                  btn.style.transform = "none";
+                  const maxX = Math.max(20, arena.clientWidth - btn.offsetWidth - 14);
+                  const maxY = Math.max(20, arena.clientHeight - btn.offsetHeight - 14);
+                  const nextX = 8 + Math.random() * (maxX - 8);
+                  const nextY = 8 + Math.random() * (maxY - 8);
+                  btn.style.left = `${nextX}px`;
+                  btn.style.top = `${nextY}px`;
+                  btn.textContent = dodges === 1 ? "閃開！" : "差一點～";
+                  if (dodges === 2) {
+                    setTimeout(() => {
+                      if (!api.isResolved()) btn.textContent = "好啦認真給你按";
+                    }, 220);
+                  }
+                } else {
+                  api.win();
+                }
+              });
+
+              arena.appendChild(btn);
+              container.appendChild(counter);
+              container.appendChild(arena);
+            }
+          },
+          {
+            id: "s4",
+            name: "不要按這個",
+            time: 5.5,
+            isHoldStage: true,
+            instruction: "倒數結束前，什麼都別按！",
+            truth: "克制手癢就是勝利！連彈出的假通知都在釣你。",
+            render(container, api) {
+              const btn = document.createElement("button");
+              btn.className = "dont-press-btn";
+              btn.textContent = "千萬不要按";
+              btn.addEventListener("click", () => api.fail());
+
+              const caption = document.createElement("div");
+              caption.style.fontSize = "0.86rem";
+              caption.style.color = "var(--muted)";
+              caption.style.fontWeight = "700";
+              caption.textContent = "忍住就對了…";
+
+              container.appendChild(btn);
+              container.appendChild(caption);
+
+              api.addTimeout(() => {
+                caption.style.color = "var(--amber)";
+                caption.textContent = "其實按了會 +500 分？";
+              }, 2000);
+
+              api.addTimeout(() => {
+                const toast = document.createElement("button");
+                toast.className = "fake-popup-toast";
+                toast.textContent = "🎉 恭喜中獎！點此關閉 ×";
+                toast.addEventListener("click", () => api.fail());
+                container.appendChild(toast);
+              }, 3400);
+            }
+          },
+          {
+            id: "s5",
+            name: "進度條睡著了",
+            time: 10,
+            instruction: "把進度條衝到 100%",
+            truth: "它根本沒在跑，要直接用手指一直戳進度條叫醒它！",
+            render(container, api) {
+              let pct = 15;
+              const status = document.createElement("div");
+              status.style.fontSize = "0.92rem";
+              status.style.fontWeight = "700";
+              status.style.color = "var(--muted)";
+              status.textContent = "載入中…好像睡著了";
+
+              const wrap = document.createElement("div");
+              wrap.className = "sleep-bar-wrap";
+
+              const zzz = document.createElement("span");
+              zzz.className = "zzz-float";
+              zzz.textContent = "zZz";
+
+              const track = document.createElement("div");
+              track.className = "sleep-bar-track";
+
+              const fill = document.createElement("div");
+              fill.className = "sleep-bar-fill";
+
+              const label = document.createElement("div");
+              label.className = "sleep-bar-text tabular";
+              label.textContent = "15%";
+
+              track.appendChild(fill);
+              track.appendChild(label);
+              wrap.appendChild(zzz);
+              wrap.appendChild(track);
+
+              wrap.addEventListener("click", () => {
+                if (api.isResolved()) return;
+                SFX.pop();
+                pct = Math.min(100, pct + 20);
+                fill.style.width = `${pct}%`;
+                label.textContent = `${pct}%`;
+                zzz.classList.add("hidden");
+                wrap.style.transform = "scale(0.98)";
+                setTimeout(() => (wrap.style.transform = ""), 90);
+                if (pct < 55) status.textContent = "醒了！繼續戳！";
+                else if (pct < 90) status.textContent = "快到了！";
+                else status.textContent = "衝啊！";
+                if (pct >= 100) api.win();
+              });
+
+              const fakeBtn = document.createElement("button");
+              fakeBtn.className = "btn-secondary";
+              fakeBtn.style.opacity = "0.5";
+              fakeBtn.style.fontSize = "0.85rem";
+              fakeBtn.textContent = "等待完成...";
+
+              container.appendChild(status);
+              container.appendChild(wrap);
+              container.appendChild(fakeBtn);
+            }
+          },
+          {
+            id: "s6",
+            name: "大小大騙局",
+            time: 10,
+            instruction: "依數值「由小到大」依序點擊",
+            truth: "字體大小完全是障眼法，-5 最小、100 才是最大！",
+            render(container, api) {
+              const order = [-5, 2, 9, 100];
+              let step = 0;
+              const items = shuffle([
+                { val: -5, size: "3rem" },
+                { val: 2, size: "2.1rem" },
+                { val: 9, size: "1.35rem" },
+                { val: 100, size: "0.95rem" }
+              ]);
+              const grid = document.createElement("div");
+              grid.className = "grid-2x2";
+              items.forEach((it) => {
+                const el = document.createElement("button");
+                el.className = "size-card tabular";
+                el.style.fontSize = it.size;
+                el.textContent = String(it.val);
+                el.addEventListener("click", () => {
+                  if (it.val === order[step]) {
+                    SFX.pop();
+                    step++;
+                    el.classList.add("done");
+                    const badge = document.createElement("span");
+                    badge.className = "step-badge";
+                    badge.textContent = `${step}/4`;
+                    el.appendChild(badge);
+                    if (step === order.length) api.win();
+                  } else {
+                    api.fail();
+                  }
+                });
+                grid.appendChild(el);
+              });
+              container.appendChild(grid);
+            }
+          },
+          {
+            id: "s7",
+            name: "假裝當機彈窗",
+            time: 9,
+            instruction: "關閉警告視窗並繼續遊戲",
+            truth: "× 只是裝飾品，仔細讀字才發現「取消放棄」才是繼續！",
+            render(container, api) {
+              let xClicks = 0;
+              const modal = document.createElement("div");
+              modal.className = "fake-modal";
+
+              const bar = document.createElement("div");
+              bar.className = "fake-modal-bar";
+              bar.innerHTML = "<span>⚠️ 系統嚴重警告</span>";
+
+              const closeX = document.createElement("button");
+              closeX.className = "fake-close-x";
+              closeX.textContent = "×";
+              bar.appendChild(closeX);
+
+              const body = document.createElement("div");
+              body.className = "fake-modal-body";
+              body.innerHTML = "<div>偵測到玩家太過聰明，<br/>是否立即<strong>放棄遊戲</strong>？</div>";
+
+              const btnRow = document.createElement("div");
+              btnRow.className = "btn-row";
+
+              const btnGiveUp = document.createElement("button");
+              btnGiveUp.className = "game-btn";
+              btnGiveUp.style.background = "#ef4444";
+              btnGiveUp.style.color = "#fff";
+              btnGiveUp.textContent = "確認放棄";
+              btnGiveUp.addEventListener("click", () => api.fail());
+
+              const btnCancel = document.createElement("button");
+              btnCancel.className = "game-btn";
+              btnCancel.style.background = "#1e293b";
+              btnCancel.style.color = "#e2e8f0";
+              btnCancel.textContent = "取消放棄";
+              btnCancel.addEventListener("click", () => api.win());
+
+              btnRow.appendChild(btnGiveUp);
+              btnRow.appendChild(btnCancel);
+              body.appendChild(btnRow);
+              modal.appendChild(bar);
+              modal.appendChild(body);
+              container.appendChild(modal);
+
+              closeX.addEventListener("click", () => {
+                SFX.dodge();
+                if (xClicks < 2) {
+                  xClicks++;
+                  const taunt = document.createElement("div");
+                  taunt.className = "mini-taunt";
+                  taunt.textContent = xClicks === 1 ? "點 × 沒用喔！" : "真的沒用，快讀按鈕字！";
+                  container.appendChild(taunt);
+                }
+              });
+            }
+          },
+          {
+            id: "s8",
+            name: "回馬槍記憶題",
+            time: 8,
+            instruction: mode === "endless" ? "別管顏色，找出寫著「確定」的按鈕" : "跟第 1 關一樣做就對了！",
+            truth: "還記得第 1 關嗎？顏色洗牌了，還是要找「確定」兩個字！",
+            render(container, api) {
+              const row = document.createElement("div");
+              row.className = "btn-row";
+              const btns = shuffle([
+                { label: "確定", bg: "#f59e0b", color: "#1c1300", ok: true },
+                { label: "確認", bg: "#10b981", color: "#052e16", ok: false },
+                { label: "好吧", bg: "#38bdf8", color: "#082f49", ok: false }
+              ]);
+              btns.forEach((b) => {
+                const el = document.createElement("button");
+                el.className = "game-btn";
+                el.textContent = b.label;
+                el.style.background = b.bg;
+                el.style.color = b.color;
+                el.addEventListener("click", () => (b.ok ? api.win() : api.fail()));
+                row.appendChild(el);
+              });
+              container.appendChild(row);
+            }
+          },
+          {
+            id: "s9",
+            name: "反向音量滑桿",
+            time: 10,
+            instruction: "把音量調到 MAX 100%",
+            truth: "這個滑桿是反的！往左拉到底才是 100%。",
+            render(container, api) {
+              const wrap = document.createElement("div");
+              wrap.className = "slider-wrap";
+
+              const readout = document.createElement("div");
+              readout.className = "vol-readout tabular";
+              readout.textContent = "0%";
+
+              const labels = document.createElement("div");
+              labels.className = "slider-labels";
+              labels.innerHTML = `<span style="color: var(--lime);">MAX 100%</span><span>0%</span>`;
+
+              const slider = document.createElement("input");
+              slider.type = "range";
+              slider.min = "0";
+              slider.max = "100";
+              slider.value = "100";
+              slider.className = "reverse-range";
+
+              const hint = document.createElement("div");
+              hint.style.fontSize = "0.82rem";
+              hint.style.color = "var(--muted)";
+              hint.textContent = "拖曳或點擊軌道調整音量";
+
+              slider.addEventListener("input", () => {
+                const volume = 100 - Number(slider.value);
+                readout.textContent = `${volume}%`;
+                if (volume >= 98) {
+                  api.win();
+                }
+              });
+
+              wrap.appendChild(readout);
+              wrap.appendChild(labels);
+              wrap.appendChild(slider);
+              wrap.appendChild(hint);
+              container.appendChild(wrap);
+            }
+          },
+          {
+            id: "s10",
+            name: "找不到不一樣？",
+            time: 10,
+            instructionHtml: true,
+            instruction: `點出<button id="trap-word" class="inline-trap-btn" type="button">不同顏色</button>的地方`,
+            truth: "那 9 顆圓圈根本複製貼上，真正不同顏色的是題目那四個字！",
+            render(container, api) {
+              let wrongCount = 0;
+              const hint = document.createElement("div");
+              hint.style.minHeight = "20px";
+              hint.style.fontSize = "0.82rem";
+              hint.style.fontWeight = "700";
+              hint.style.color = "var(--amber)";
+
+              const trapWord = document.getElementById("trap-word");
+              if (trapWord) {
+                trapWord.addEventListener("click", () => api.win());
+              }
+
+              const grid = document.createElement("div");
+              grid.className = "circle-grid-3x3";
+              for (let i = 0; i < 9; i++) {
+                const c = document.createElement("button");
+                c.className = "same-circle";
+                c.type = "button";
+                c.setAttribute("aria-label", `藍色圓形 ${i + 1}`);
+                c.addEventListener("click", () => {
+                  wrongCount++;
+                  if (wrongCount === 1) {
+                    SFX.dodge();
+                    hint.textContent = "這 9 顆色碼一模一樣！再看一次題目...";
+                  } else {
+                    api.fail();
+                  }
+                });
+                grid.appendChild(c);
+              }
+              container.appendChild(grid);
+              container.appendChild(hint);
+            }
+          },
+          {
+            id: "s11",
+            name: "反人類驗證",
+            time: 12,
+            instruction: "勾選所有「不是」紅綠燈的格子，再按驗證",
+            truth: "別被「不是」和貓咪身上的紙條騙了，交通燈之外的三格都要選！",
+            render(container, api) {
+              const svgs = {
+                light: `<svg width="46" height="46" viewBox="0 0 64 64" fill="none"><rect x="20" y="6" width="24" height="52" rx="8" fill="#1e293b" stroke="#94a3b8" stroke-width="3"/><circle cx="32" cy="19" r="6" fill="#ef4444"/><circle cx="32" cy="32" r="6" fill="#fbbf24"/><circle cx="32" cy="45" r="6" fill="#22c55e"/></svg>`,
+                cat: `<svg width="46" height="46" viewBox="0 0 64 64" fill="none"><path d="M14 26L18 10L29 20H35L46 10L50 26C52 38 45 50 32 50C19 50 12 38 14 26Z" fill="#f59e0b"/><circle cx="25" cy="33" r="3" fill="#0f172a"/><circle cx="39" cy="33" r="3" fill="#0f172a"/><path d="M29 40L32 43L35 40" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+                coffee: `<svg width="46" height="46" viewBox="0 0 64 64" fill="none"><rect x="14" y="24" width="28" height="24" rx="5" fill="#92400e" stroke="#f8fafc" stroke-width="2.5"/><path d="M42 28H47C51 28 51 40 47 40H42" stroke="#f8fafc" stroke-width="2.5"/><path d="M23 18C23 14 26 14 26 10M31 18C31 14 34 14 34 10" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+                star: `<svg width="46" height="46" viewBox="0 0 64 64" fill="none"><path d="M32 8L39.4 23L56 25.4L44 37L46.8 53.5L32 45.7L17.2 53.5L20 37L8 25.4L24.6 23L32 8Z" fill="#fde047" stroke="#f59e0b" stroke-width="2.5"/></svg>`
+              };
+              const items = shuffle([
+                { key: "light", label: "紅綠燈", isLight: true, note: "" },
+                { key: "cat", label: "貓咪", isLight: false, note: "我是紅綠燈(信我)" },
+                { key: "coffee", label: "咖啡", isLight: false, note: "" },
+                { key: "star", label: "星星", isLight: false, note: "" }
+              ]);
+              const selected = new Set();
+              const grid = document.createElement("div");
+              grid.className = "grid-2x2";
+
+              items.forEach((it) => {
+                const tile = document.createElement("button");
+                tile.className = "captcha-tile";
+                tile.type = "button";
+                tile.innerHTML = `${svgs[it.key]}<span style="font-size:0.78rem;font-weight:700;color:#cbd5e1;">${it.label}</span>`;
+                if (it.note) {
+                  const note = document.createElement("span");
+                  note.className = "sticky-note";
+                  note.textContent = it.note;
+                  tile.appendChild(note);
+                }
+                const check = document.createElement("span");
+                check.className = "captcha-check hidden";
+                check.textContent = "✓";
+                tile.appendChild(check);
+
+                tile.addEventListener("click", () => {
+                  SFX.pop();
+                  if (selected.has(it.key)) {
+                    selected.delete(it.key);
+                    tile.classList.remove("selected");
+                    check.classList.add("hidden");
+                  } else {
+                    selected.add(it.key);
+                    tile.classList.add("selected");
+                    check.classList.remove("hidden");
+                  }
+                });
+                grid.appendChild(tile);
+              });
+
+              const verifyBtn = document.createElement("button");
+              verifyBtn.className = "btn-primary";
+              verifyBtn.style.minHeight = "46px";
+              verifyBtn.textContent = "驗證";
+              verifyBtn.addEventListener("click", () => {
+                const ok = !selected.has("light") && selected.has("cat") && selected.has("coffee") && selected.has("star");
+                ok ? api.win() : api.fail();
+              });
+
+              container.appendChild(grid);
+              container.appendChild(verifyBtn);
+            }
+          },
+          {
+            id: "s12",
+            name: "終極暗黑 UI 同意書",
+            time: 12,
+            instruction: "禮貌拒絕推銷並安全離開",
+            truth: "恭喜識破經典暗黑設計！真正安全的選項永遠藏在最不起眼的小字裡。",
+            render(container, api) {
+              const box = document.createElement("div");
+              box.className = "vip-box";
+              box.innerHTML = `
+                <h3 class="vip-title">👑 尊爵 VIP 限時體驗</h3>
+                <p class="vip-desc">免費試用 0.5 秒，之後每月自動扣款 <strong>NT$9,999</strong>（祝你愉快）</p>
+              `;
+
+              const giant = document.createElement("button");
+              giant.className = "vip-cta-giant";
+              giant.textContent = "立即免費領取（同意永久扣款）";
+              giant.addEventListener("click", () => api.fail());
+
+              const mid = document.createElement("button");
+              mid.className = "vip-mid-btn";
+              mid.textContent = "再想一想（其實還是答應）";
+              mid.addEventListener("click", () => api.fail());
+
+              const safe = document.createElement("button");
+              safe.className = "vip-safe-link";
+              safe.textContent = "不，我想當個平凡的聰明人，直接離開";
+              safe.addEventListener("click", () => api.win());
+
+              box.appendChild(giant);
+              box.appendChild(mid);
+              box.appendChild(safe);
+              container.appendChild(box);
+            }
+          }
+        ];
+
+        // Bonus stage for Endless Chaos
+        if (mode === "endless") {
+          stages.push({
+            id: "bonus_count",
+            name: "數數看（隱藏按鈕）",
+            time: 10,
+            instruction: "現在這個區塊內總共有幾個按鈕？",
+            truth: "除了 3 個選項按鈕，右下角那顆「我也算按鈕！」也算 1 個，總共 4 個！",
+            render(container, api) {
+              const row = document.createElement("div");
+              row.className = "btn-row";
+              [
+                { label: "2 個", ok: false },
+                { label: "3 個", ok: false },
+                { label: "4 個", ok: true }
+              ].forEach((b) => {
+                const el = document.createElement("button");
+                el.className = "game-btn";
+                el.style.background = "var(--card-elevated)";
+                el.style.color = "var(--text)";
+                el.textContent = b.label;
+                el.addEventListener("click", () => (b.ok ? api.win() : api.fail()));
+                row.appendChild(el);
+              });
+
+              const sneaky = document.createElement("button");
+              sneaky.className = "btn-secondary";
+              sneaky.style.fontSize = "0.72rem";
+              sneaky.style.minHeight = "30px";
+              sneaky.style.padding = "4px 10px";
+              sneaky.style.opacity = "0.8";
+              sneaky.style.alignSelf = "flex-end";
+              sneaky.textContent = "我也算按鈕！";
+              sneaky.addEventListener("click", () => api.fail());
+
+              container.appendChild(row);
+              container.appendChild(sneaky);
+            }
+          });
+        }
+
+        return stages;
+      }
+
+      /* -----------------------------
+         6. Game State & Loop Manager
+      ----------------------------- */
+      const state = {
+        mode: "standard",
+        queue: [],
+        stageIndex: 0,
+        score: 0,
+        lives: 4,
+        combo: 0,
+        bestCombo: 0,
+        clearedCount: 0,
+        totalTimeMs: 0,
+        stageStartTime: 0,
+        history: [],
+        stageResolved: false,
+        timerRAF: null,
+        revealTimeout: null,
+        stageTimeouts: [],
+        lastTickSec: -1
+      };
+
+      const elTitle = document.getElementById("screen-title");
+      const elGame = document.getElementById("screen-game");
+      const elResults = document.getElementById("screen-results");
+      const elHud = document.getElementById("hud");
+      const elStageBody = document.getElementById("stage-body");
+      const elStageInst = document.getElementById("stage-instruction");
+      const elStageTag = document.getElementById("stage-tag");
+      const elTimerFill = document.getElementById("timer-fill");
+      const elTimerText = document.getElementById("timer-text");
+      const elReveal = document.getElementById("reveal-overlay");
+
+      function clearTimers() {
+        if (state.timerRAF) cancelAnimationFrame(state.timerRAF);
+        state.timerRAF = null;
+        if (state.revealTimeout) clearTimeout(state.revealTimeout);
+        state.revealTimeout = null;
+        state.stageTimeouts.forEach((t) => clearTimeout(t));
+        state.stageTimeouts = [];
+      }
+
+      function showScreen(name) {
+        elTitle.classList.toggle("hidden", name !== "title");
+        elGame.classList.toggle("hidden", name !== "game");
+        elResults.classList.toggle("hidden", name !== "results");
+        elHud.classList.toggle("hidden", name !== "game");
+      }
+
+      function updateHUD() {
+        const total = state.mode === "standard" ? 12 : "∞";
+        document.getElementById("hud-stage").textContent =
+          state.mode === "standard"
+            ? `第 ${Math.min(state.stageIndex + 1, 12)} / ${total} 關`
+            : `第 ${state.stageIndex + 1} 關`;
+        document.getElementById("hud-hearts").textContent = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, 4 - state.lives));
+        document.getElementById("hud-score").textContent = `${state.score} 分`;
+        const comboEl = document.getElementById("hud-combo");
+        if (state.combo >= 2) {
+          comboEl.classList.remove("hidden");
+          comboEl.textContent = `連勝 x${state.combo}`;
+        } else {
+          comboEl.classList.add("hidden");
+        }
+      }
+
+      function startGame(mode) {
+        unlockAudio();
+        SFX.pop();
+        clearTimers();
+        state.mode = mode;
+        const pool = buildStages(mode);
+        state.queue = mode === "standard" ? pool : shuffle(pool);
+        state.stageIndex = 0;
+        state.score = 0;
+        state.lives = 4;
+        state.combo = 0;
+        state.bestCombo = 0;
+        state.clearedCount = 0;
+        state.totalTimeMs = 0;
+        state.history = [];
+        showScreen("game");
+        loadStage();
+      }
+
+      function getCurrentStage() {
+        if (state.mode === "standard") return state.queue[state.stageIndex];
+        const idx = state.stageIndex % state.queue.length;
+        return state.queue[idx];
+      }
+
+      function loadStage() {
+        clearTimers();
+        state.stageResolved = false;
+        state.lastTickSec = -1;
+        elReveal.classList.add("hidden");
+
+        const stage = getCurrentStage();
+        if (!stage) {
+          finishGame();
+          return;
+        }
+
+        // Time scaling in Endless mode
+        let duration = stage.time;
+        if (state.mode === "endless") {
+          const wave = Math.floor(state.stageIndex / 3);
+          duration = stage.isHoldStage ? 4.5 : Math.max(4.5, stage.time - wave * 0.4);
+        }
+
+        updateHUD();
+        elGame.classList.remove("stage-enter", "shake");
+        void elGame.offsetWidth;
+        elGame.classList.add("stage-enter");
+
+        elStageTag.textContent = stage.name;
+        if (stage.instructionHtml) {
+          elStageInst.innerHTML = stage.instruction;
+        } else {
+          elStageInst.textContent = stage.instruction;
+        }
+
+        elStageBody.innerHTML = "";
+        state.stageStartTime = performance.now();
+
+        const api = {
+          win: () => resolveStage(true, duration),
+          fail: () => resolveStage(false, duration),
+          isResolved: () => state.stageResolved,
+          addTimeout: (fn, ms) => {
+            const id = setTimeout(() => {
+              if (!state.stageResolved) fn();
+            }, ms);
+            state.stageTimeouts.push(id);
+          }
+        };
+
+        stage.render(elStageBody, api);
+
+        // Start timer loop
+        elTimerFill.classList.remove("urgent");
+        const startTs = performance.now();
+        function tick(now) {
+          if (state.stageResolved) return;
+          const elapsed = (now - startTs) / 1000;
+          const remaining = Math.max(0, duration - elapsed);
+          const ratio = remaining / duration;
+          elTimerFill.style.transform = `scaleX(${ratio})`;
+          elTimerText.textContent = `${remaining.toFixed(1)}s`;
+
+          if (remaining <= 2.0) {
+            elTimerFill.classList.add("urgent");
+            const secInt = Math.ceil(remaining);
+            if (secInt !== state.lastTickSec && secInt > 0) {
+              state.lastTickSec = secInt;
+              SFX.tick();
+            }
+          }
+
+          if (remaining <= 0) {
+            if (stage.isHoldStage) {
+              resolveStage(true, duration);
+            } else {
+              resolveStage(false, duration);
+            }
+            return;
+          }
+          state.timerRAF = requestAnimationFrame(tick);
+        }
+        state.timerRAF = requestAnimationFrame(tick);
+      }
+
+      function resolveStage(won, duration) {
+        if (state.stageResolved) return;
+        state.stageResolved = true;
+        clearTimers();
+
+        const stage = getCurrentStage();
+        const spentMs = performance.now() - state.stageStartTime;
+        state.totalTimeMs += spentMs;
+
+        const remaining = Math.max(0, duration - spentMs / 1000);
+        let deltaText = "";
+
+        if (won) {
+          state.combo++;
+          if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+          state.clearedCount++;
+          const timeBonus = Math.round(remaining * 12);
+          const comboBonus = Math.min(state.combo, 8) * 15;
+          const gained = 100 + timeBonus + comboBonus;
+          state.score += gained;
+          deltaText = `+${gained} 分（連勝 x${state.combo}）`;
+          SFX.win();
+          launchConfetti(42);
+        } else {
+          state.combo = 0;
+          state.lives--;
+          deltaText = state.lives > 0 ? "連勝歸零・愛心 -1" : "愛心歸零！遊戲結束";
+          SFX.fail();
+          elGame.classList.add("shake");
+        }
+
+        state.history.push({
+          num: state.stageIndex + 1,
+          name: stage.name,
+          won,
+          truth: stage.truth
+        });
+
+        updateHUD();
+
+        const badge = document.getElementById("reveal-badge");
+        badge.textContent = won ? "✓ 抓包成功！" : "✗ 被騙到了！";
+        badge.className = `reveal-badge ${won ? "win" : "fail"}`;
+        document.getElementById("reveal-delta").textContent = deltaText;
+        document.getElementById("reveal-truth").textContent = stage.truth;
+        elReveal.classList.remove("hidden");
+
+        state.revealTimeout = setTimeout(advanceAfterReveal, 1700);
+      }
+
+      function advanceAfterReveal() {
+        clearTimers();
+        elReveal.classList.add("hidden");
+        state.stageIndex++;
+
+        const outOfLives = state.lives <= 0;
+        const doneStandard = state.mode === "standard" && state.stageIndex >= 12;
+
+        if (outOfLives || doneStandard) {
+          finishGame();
+        } else {
+          loadStage();
+        }
+      }
+
+      elReveal.addEventListener("click", () => {
+        if (state.stageResolved && !elReveal.classList.contains("hidden")) {
+          advanceAfterReveal();
+        }
+      });
+
+      function finishGame() {
+        clearTimers();
+        SFX.fanfare();
+        launchConfetti(70);
+
+        // Save best scores
+        const stats = loadStats();
+        if (state.mode === "standard" && state.score > stats.standardBest) stats.standardBest = state.score;
+        if (state.mode === "endless" && state.score > stats.endlessBest) stats.endlessBest = state.score;
+        if (state.bestCombo > stats.bestCombo) stats.bestCombo = state.bestCombo;
+        saveStats(stats);
+        updateBestDisplay();
+
+        const totalPlayed = state.history.length || 1;
+        const acc = Math.round((state.clearedCount / totalPlayed) * 100);
+        const totalSec = (state.totalTimeMs / 1000).toFixed(1);
+
+        let rankTitle = "UI 的免費提款機";
+        let rankSub = "你的手比腦袋快了 0.5 秒";
+        if (state.mode === "standard") {
+          if (state.clearedCount >= 11) {
+            rankTitle = "反詐騙大師";
+            rankSub = "連 UI 設計師都騙不了你";
+          } else if (state.clearedCount >= 8) {
+            rankTitle = "人間清醒選手";
+            rankSub = "偶爾手滑，但你很快識破了";
+          } else if (state.clearedCount >= 5) {
+            rankTitle = "佛系點擊受害者";
+            rankSub = "別自責，這介面真的蠻欠打";
+          }
+        } else {
+          if (state.clearedCount >= 15) {
+            rankTitle = "無盡混亂之王";
+            rankSub = "你已經看穿所有套路了";
+          } else if (state.clearedCount >= 8) {
+            rankTitle = "抗騙老司機";
+            rankSub = "節奏越來越快你還撐得住";
+          } else {
+            rankTitle = "混亂體驗官";
+            rankSub = "再挑戰一次刷新紀錄吧";
+          }
+        }
+
+        document.getElementById("res-mode-badge").textContent =
+          state.mode === "standard" ? "標準闖關結算" : "無盡混亂結算";
+        document.getElementById("res-rank-title").textContent = rankTitle;
+        document.getElementById("res-rank-sub").textContent = rankSub;
+        document.getElementById("res-score").textContent = `${state.score} 分`;
+        document.getElementById("res-cleared").textContent =
+          state.mode === "standard" ? `${state.clearedCount} / 12` : `${state.clearedCount} 關`;
+        document.getElementById("res-accuracy").textContent = `${acc}%`;
+        document.getElementById("res-combo-time").textContent = `x${state.bestCombo} / ${totalSec}s`;
+
+        // Breakdown grid
+        const bWrap = document.getElementById("breakdown-wrap");
+        const bGrid = document.getElementById("breakdown-grid");
+        const bDetail = document.getElementById("breakdown-detail");
+        bGrid.innerHTML = "";
+        bDetail.classList.add("hidden");
+
+        if (state.history.length > 0) {
+          bWrap.classList.remove("hidden");
+          state.history.forEach((h) => {
+            const tile = document.createElement("button");
+            tile.className = `breakdown-tile ${h.won ? "win" : "fail"} tabular`;
+            tile.textContent = `${h.num} ${h.won ? "✓" : "✗"}`;
+            tile.addEventListener("click", () => {
+              SFX.pop();
+              bDetail.classList.remove("hidden");
+              bDetail.innerHTML = `<strong style="color:${h.won ? "var(--lime)" : "var(--coral)"};">第 ${h.num} 關・${h.name}</strong><br/>${h.truth}`;
+            });
+            bGrid.appendChild(tile);
+          });
+        } else {
+          bWrap.classList.add("hidden");
+        }
+
+        showScreen("results");
+      }
+
+      /* -----------------------------
+         7. UI Event Wiring
+      ----------------------------- */
+      const modeStdBtn = document.getElementById("mode-standard");
+      const modeEndBtn = document.getElementById("mode-endless");
+      let selectedMode = "standard";
+
+      modeStdBtn.addEventListener("click", () => {
+        selectedMode = "standard";
+        modeStdBtn.classList.add("active");
+        modeEndBtn.classList.remove("active");
+      });
+
+      modeEndBtn.addEventListener("click", () => {
+        selectedMode = "endless";
+        modeEndBtn.classList.add("active");
+        modeStdBtn.classList.remove("active");
+      });
+
+      document.getElementById("btn-start").addEventListener("click", () => startGame(selectedMode));
+
+      document.getElementById("gag-checkbox").addEventListener("change", (e) => {
+        const cap = document.getElementById("gag-caption");
+        if (!e.target.checked) {
+          SFX.dodge();
+          cap.textContent = "沒用，你還是得玩";
+          setTimeout(() => {
+            e.target.checked = true;
+            setTimeout(() => (cap.textContent = ""), 1400);
+          }, 600);
+        }
+      });
+
+      document.getElementById("btn-mute").addEventListener("click", (e) => {
+        unlockAudio();
+        isMuted = !isMuted;
+        e.currentTarget.textContent = isMuted ? "🔇" : "🔊";
+        if (!isMuted) SFX.pop();
+      });
+
+      document.getElementById("btn-exit").addEventListener("click", () => {
+        clearTimers();
+        showScreen("title");
+        updateBestDisplay();
+      });
+
+      document.getElementById("btn-retry").addEventListener("click", () => startGame(state.mode));
+      document.getElementById("btn-switch-endless").addEventListener("click", () => startGame("endless"));
+
+      document.getElementById("btn-copy").addEventListener("click", () => {
+        const rank = document.getElementById("res-rank-title").textContent;
+        const clearedText = document.getElementById("res-cleared").textContent;
+        const acc = document.getElementById("res-accuracy").textContent;
+        const text = `我在「這個介面在騙你」拿到 ${state.score} 分（${clearedText}，正確率 ${acc}），稱號：【${rank}】！你敢挑戰嗎？`;
+        copyToClipboard(text);
+      });
+
+      updateBestDisplay();
+    })();
+  </script>
+</body>
+</html>
